@@ -11,6 +11,7 @@ import {
   resolveAccountConsolidationGroup,
   resolveAccountLiveValuation,
 } from '../utils/format';
+import { apiUrl } from '../utils/apiBase';
 import { extractApiResponseMessage } from '../utils/apiResponse';
 import type { BinancePriceMap } from './binanceService';
 
@@ -131,7 +132,7 @@ export async function fetchEconomicNewsBriefing(
   const timer = window.setTimeout(() => controller.abort(), NEWS_FETCH_TIMEOUT_MS);
 
   try {
-    const res = await fetch('/api/news/briefing', {
+    const res = await fetch(apiUrl('/api/news/briefing'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

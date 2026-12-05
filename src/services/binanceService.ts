@@ -1,4 +1,5 @@
 import { CRYPTO_CATALOG } from '../data/assetCatalog';
+import { apiUrl } from '../utils/apiBase';
 
 export interface BinanceTicker {
   symbol: string;
@@ -71,7 +72,7 @@ export async function fetchBinanceTickersSnapshot(
   });
 
   try {
-    const res = await fetch(`/api/crypto/tickers?${query.toString()}`, {
+    const res = await fetch(apiUrl(`/api/crypto/tickers?${query.toString()}`), {
       headers: { Accept: 'application/json' },
     });
     if (res.ok) {
@@ -203,7 +204,7 @@ export async function fetchBinanceUsdtCopRate(
 ): Promise<BinanceUsdtCopQuote | null> {
   const qs = forceRefresh ? '?force=1' : '';
   try {
-    const res = await fetch(`/api/crypto/usdt-cop${qs}`, {
+    const res = await fetch(apiUrl(`/api/crypto/usdt-cop${qs}`), {
       headers: { Accept: 'application/json' },
     });
     if (res.ok) {

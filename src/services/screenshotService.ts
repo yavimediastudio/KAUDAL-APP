@@ -5,6 +5,7 @@ import type {
   ParseScreenshotRequest,
   ParseScreenshotResponse,
 } from '../types/screenshot';
+import { apiUrl } from '../utils/apiBase';
 import { extractApiResponseMessage } from '../utils/apiResponse';
 import { getTodayDateKey } from '../utils/format';
 
@@ -50,7 +51,7 @@ export async function parseTransactionScreenshot(params: {
 
   let res: Response;
   try {
-    res = await fetch('/api/transactions/parse-screenshot', {
+    res = await fetch(apiUrl('/api/transactions/parse-screenshot'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

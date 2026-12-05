@@ -46,7 +46,11 @@ const SPECIMEN_BARS = [
   { name: 'Servicios públicos', share: 14, amount: '$ 326.000', color: '#A67432' },
 ];
 
-export function LandingGate() {
+interface LandingGateProps {
+  onOpenLegalDocument?: (doc: 'privacy' | 'terms') => void;
+}
+
+export function LandingGate({ onOpenLegalDocument }: LandingGateProps) {
   const { signInWithGoogle, signingIn, authError } = useAuth();
   const { isInstallable, isInstalled, install } = usePWAInstall();
   const [mobileModalOpen, setMobileModalOpen] = useState(false);
@@ -278,12 +282,38 @@ export function LandingGate() {
       </main>
 
       <footer className="border-t border-[#E5DFD5] bg-[#FAF8F5] pb-safe">
-        <div className="max-w-[1200px] mx-auto px-6 py-5 flex items-center justify-between text-xs text-[#8C847A]">
+        <div className="max-w-[1200px] mx-auto px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#8C847A]">
           <span className="inline-flex items-center gap-2">
             <BrandMark size="xs" />
             <span>Kaudal · Libro personal de finanzas</span>
           </span>
-          <span>Moneda principal: COP</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <a
+              href="/privacidad"
+              onClick={(e) => {
+                if (onOpenLegalDocument) {
+                  e.preventDefault();
+                  onOpenLegalDocument('privacy');
+                }
+              }}
+              className="hover:text-[#1C1917] transition-colors underline-offset-2 hover:underline"
+            >
+              Política de privacidad
+            </a>
+            <a
+              href="/terminos"
+              onClick={(e) => {
+                if (onOpenLegalDocument) {
+                  e.preventDefault();
+                  onOpenLegalDocument('terms');
+                }
+              }}
+              className="hover:text-[#1C1917] transition-colors underline-offset-2 hover:underline"
+            >
+              Términos y condiciones
+            </a>
+            <span>Moneda principal: COP</span>
+          </div>
         </div>
       </footer>
 

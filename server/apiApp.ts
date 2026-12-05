@@ -1,4 +1,9 @@
-import express, { type Express, type Request, type Response } from 'express';
+import express, {
+  type Express,
+  type NextFunction,
+  type Request,
+  type Response,
+} from 'express';
 import { handleAnalystChat, handleAnalystDiagnose } from './analyst.ts';
 import { resolveGeminiApiKey } from './geminiConfig.ts';
 import { handleEconomicNewsBriefing } from './newsBriefing.ts';
@@ -320,11 +325,91 @@ async function resolveTickers(
   return { tickers, missing };
 }
 
+const DEFAULT_ALLOWED_API_ORIGINS = [
+  'https://kaudalapp.vercel.app',
+  'capacitor://localhost',
+  'ionic://localhost',
+  'https://localhost',
+  'http://localhost',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+];
+
+function buildAllowedApiOrigins(): Set<string> {
+  const allowed = new Set<string>(DEFAULT_ALLOWED_API_ORIGINS);
+  const candidates: string[] = [];
+
+  if (process.env.APP_URL) {
+    candidates.push(process.env.APP_URL);
+  }
+  if (process.env.VERCEL_URL) {
+    candidates.push(`https://${process.env.VERCEL_URL}`);
+  }
+  if (process.env.ALLOWED_ORIGINS) {
+    for (const part of process.env.ALLOWED_ORIGINS.split(',')) {
+      if (part.trim()) candidates.push(part.trim());
+    }
+  }
+
+  for (const raw of candidates) {
+    try {
+      const parsed = new URL(raw.trim());
+      if (
+        parsed.protocol === 'https:' ||
+        parsed.protocol === 'http:' ||
+        parsed.protocol === 'capacitor:' ||
+        parsed.protocol === 'ionic:'
+      ) {
+        allowed.add(parsed.origin);
+      }
+    } catch {
+      // Ignore malformed origin entries
+    }
+  }
+
+  return allowed;
+}
+
+function createApiCorsMiddleware() {
+  const allowedOrigins = buildAllowedApiOrigins();
+
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const originHeader = req.headers.origin;
+    if (typeof originHeader === 'string' && originHeader.length > 0) {
+      res.setHeader('Vary', 'Origin');
+
+      if (allowedOrigins.has(originHeader)) {
+        res.setHeader('Access-Control-Allow-Origin', originHeader);
+        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+        res.setHeader(
+          'Access-Control-Allow-Headers',
+          'Authorization, Content-Type, Accept',
+        );
+        res.setHeader('Access-Control-Max-Age', '86400');
+
+        if (req.method === 'OPTIONS') {
+          res.status(204).end();
+          return;
+        }
+      } else if (req.method === 'OPTIONS') {
+        res.status(403).json({ error: 'Origen no permitido.' });
+        return;
+      }
+    } else if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+
+    next();
+  };
+}
+
 export function createApiApp(): Express {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.use(applySecurityHeaders);
+  app.use('/api', createApiCorsMiddleware());
 
   const aiIpLimiter = createRateLimiter({
     windowMs: 5 * 60 * 1000,

@@ -120,6 +120,36 @@ export async function deleteCaptureMedia(captureId: string): Promise<void> {
   });
 }
 
+export async function clearCaptureMediaForUser(userId: string): Promise<void> {
+  const db = await openVaultDb();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      const index = store.index('userId');
+      const req = index.getAllKeys(userId);
+      req.onsuccess = () => {
+        const keys = req.result ?? [];
+        for (const key of keys) {
+          store.delete(key);
+        }
+      };
+      tx.oncomplete = () => {
+        db.close();
+        resolve();
+      };
+      tx.onerror = () => {
+        db.close();
+        resolve();
+      };
+    } catch {
+      db.close();
+      resolve();
+    }
+  });
+}
+
 export function estimateDataUrlBytes(dataUrl: string): number {
   const commaIdx = dataUrl.indexOf(',');
   const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;

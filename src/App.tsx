@@ -26,6 +26,10 @@ import { GoalContributionModal } from './components/GoalContributionModal';
 import { GoalDrawer } from './components/GoalDrawer';
 import { GuidedTourOverlay } from './components/GuidedTourOverlay';
 import { LandingGate } from './components/LandingGate';
+import {
+  LegalDocumentView,
+  type LegalDocumentType,
+} from './components/LegalDocumentView';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PinLockOverlay } from './components/PinLockOverlay';
 import {
@@ -287,6 +291,17 @@ function SectionLoadingFallback() {
   );
 }
 
+function parseLegalPath(pathname: string): LegalDocumentType | null {
+  const normalized = pathname.replace(/\/+$/, '').toLowerCase();
+  if (normalized === '/privacidad' || normalized === '/privacy') {
+    return 'privacy';
+  }
+  if (normalized === '/terminos' || normalized === '/terms') {
+    return 'terms';
+  }
+  return null;
+}
+
 function WorkspaceApp() {
   // Subscribe to global privacy mode so toggling immediately re-renders all formatted numbers
   usePrivacy();
@@ -298,8 +313,42 @@ function WorkspaceApp() {
     initializingProfile,
     profileError,
     signOutUser,
+    deleteAccountPermanently,
     retryProfileInit,
   } = useAuth();
+
+  const [legalDoc, setLegalDoc] = useState<LegalDocumentType | null>(() =>
+    typeof window !== 'undefined'
+      ? parseLegalPath(window.location.pathname)
+      : null,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      setLegalDoc(parseLegalPath(window.location.pathname));
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  const openLegalDocument = useCallback((doc: LegalDocumentType) => {
+    const targetPath = doc === 'privacy' ? '/privacidad' : '/terminos';
+    if (
+      typeof window !== 'undefined' &&
+      window.location.pathname !== targetPath
+    ) {
+      window.history.pushState({}, '', targetPath);
+    }
+    setLegalDoc(doc);
+  }, []);
+
+  const closeLegalDocument = useCallback(() => {
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      window.history.pushState({}, '', '/');
+    }
+    setLegalDoc(null);
+  }, []);
 
   const [activeSection, setActiveSection] = useState<WorkspaceSection>('summary');
   const [period, setPeriod] = useState<PeriodSelection>(() =>
@@ -1104,6 +1153,18 @@ function WorkspaceApp() {
     throw streamError;
   }
 
+  // Public legal pages (/privacidad, /terminos) accessible even when signed out
+  if (legalDoc) {
+    return (
+      <LegalDocumentView
+        document={legalDoc}
+        isAuthenticated={Boolean(user)}
+        onSwitchDocument={openLegalDocument}
+        onBack={closeLegalDocument}
+      />
+    );
+  }
+
   // Initial auth loading screen
   if (!authReady) {
     return (
@@ -1122,7 +1183,7 @@ function WorkspaceApp() {
   }
 
   if (!user) {
-    return <LandingGate />;
+    return <LandingGate onOpenLegalDocument={openLegalDocument} />;
   }
 
   if (profileError) {
@@ -2492,6 +2553,8 @@ function WorkspaceApp() {
             onDeleteRule={handleDeleteAutoRule}
             onPinConfigChange={() => setPinConfigTick((v) => v + 1)}
             onLockNow={() => setPinLocked(true)}
+            onDeleteAccount={deleteAccountPermanently}
+            onOpenLegalDocument={openLegalDocument}
             onboardingState={onboardingState}
             onReplayTour={handleReplayTour}
             onRestoreChecklist={handleRestoreChecklist}

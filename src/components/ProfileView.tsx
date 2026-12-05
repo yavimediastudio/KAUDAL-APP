@@ -1,6 +1,9 @@
 import {
+  AlertTriangle,
   Check,
   Compass,
+  ExternalLink,
+  FileText,
   KeyRound,
   Lock,
   Monitor,
@@ -97,6 +100,8 @@ interface ProfileViewProps {
   onDeleteRule: (ruleId: string) => Promise<void>;
   onPinConfigChange: () => void;
   onLockNow: () => void;
+  onDeleteAccount: () => Promise<void>;
+  onOpenLegalDocument: (doc: 'privacy' | 'terms') => void;
   onboardingState?: SyncedOnboardingState;
   onReplayTour?: () => void;
   onRestoreChecklist?: () => void;
@@ -118,6 +123,8 @@ export function ProfileView({
   onDeleteRule,
   onPinConfigChange,
   onLockNow,
+  onDeleteAccount,
+  onOpenLegalDocument,
   onboardingState,
   onReplayTour,
   onRestoreChecklist,
@@ -191,9 +198,37 @@ export function ProfileView({
   const [pinError, setPinError] = useState<string | null>(null);
   const [savingPin, setSavingPin] = useState(false);
 
+  // --- Account Deletion state ---
+  const [deletePanelOpen, setDeletePanelOpen] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteAccountError, setDeleteAccountError] = useState<string | null>(null);
+
   useEffect(() => {
     setSelectedAutoLock(pinConfig?.autoLockMinutes ?? 5);
   }, [pinConfig]);
+
+  const handleConfirmPermanentDelete = async (e: FormEvent) => {
+    e.preventDefault();
+    if (deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR') {
+      setDeleteAccountError('Escribe exactamente la palabra ELIMINAR para continuar.');
+      return;
+    }
+
+    setDeletingAccount(true);
+    setDeleteAccountError(null);
+    try {
+      await onDeleteAccount();
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'No pudimos eliminar tu cuenta en este momento. Intenta nuevamente.';
+      setDeleteAccountError(message);
+      onShowToast(message, 'error');
+      setDeletingAccount(false);
+    }
+  };
 
   // --- Auto-Rules state ---
   const [editingRuleId, setEditingRuleId] = useState<string | null>(null);
@@ -1053,263 +1088,410 @@ export function ProfileView({
         </div>
       )}
 
-      {/* TAB 3: Seguridad PIN */}
+      {/* TAB 3: Seguridad PIN, Legal y Eliminación de Cuenta */}
       {activeTab === 'security' && (
-        <div className="surface-card rounded-xl p-5 sm:p-6 space-y-6">
-          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#1B4D3E]/10 text-[#1B4D3E] flex items-center justify-center shrink-0">
-                {pinConfig ? (
-                  <ShieldCheck className="w-5 h-5" />
-                ) : (
-                  <KeyRound className="w-5 h-5" />
-                )}
+        <div className="space-y-6">
+          <div className="surface-card rounded-xl p-5 sm:p-6 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#1B4D3E]/10 text-[#1B4D3E] flex items-center justify-center shrink-0">
+                  {pinConfig ? (
+                    <ShieldCheck className="w-5 h-5" />
+                  ) : (
+                    <KeyRound className="w-5 h-5" />
+                  )}
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold text-[#1C1917]">
+                    Bloqueo rápido con PIN de 4 dígitos
+                  </h2>
+                  <p className="text-xs text-[#6B645C] mt-0.5 max-w-xl leading-relaxed">
+                    Protege tu información en este dispositivo cuando dejas la app abierta. El PIN se almacena con cifrado SHA-256 local y siempre puedes recuperar acceso cerrando sesión con Google.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-base font-semibold text-[#1C1917]">
-                  Bloqueo rápido con PIN de 4 dígitos
-                </h2>
-                <p className="text-xs text-[#6B645C] mt-0.5 max-w-xl leading-relaxed">
-                  Protege tu información en este dispositivo cuando dejas la app abierta. El PIN se almacena con cifrado SHA-256 local y siempre puedes recuperar acceso cerrando sesión con Google.
-                </p>
-              </div>
+
+              {pinConfig && (
+                <button
+                  type="button"
+                  onClick={onLockNow}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#1B4D3E] hover:bg-[#143D31] rounded-lg transition-colors cursor-pointer shrink-0"
+                >
+                  <Lock className="w-3.5 h-3.5" />
+                  <span>Bloquear ahora</span>
+                </button>
+              )}
             </div>
 
-            {pinConfig && (
-              <button
-                type="button"
-                onClick={onLockNow}
-                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#1B4D3E] hover:bg-[#143D31] rounded-lg transition-colors cursor-pointer shrink-0"
+            {/* Status & Action Buttons */}
+            {pinMode === 'idle' && (
+              <div className="pt-4 border-t border-[#EFEAE1] space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium text-[#1C1917]">
+                      Estado actual:{' '}
+                      <span
+                        className={
+                          pinConfig
+                            ? 'text-[#166534] font-semibold'
+                            : 'text-[#6B645C]'
+                        }
+                      >
+                        {pinConfig ? 'PIN activo en este dispositivo' : 'Sin PIN configurado'}
+                      </span>
+                    </p>
+                    {pinConfig && (
+                      <p className="text-xs text-[#6B645C] mt-0.5">
+                        Bloqueo automático:{' '}
+                        {
+                          AUTO_LOCK_OPTIONS.find(
+                            (o) => o.value === pinConfig.autoLockMinutes,
+                          )?.label
+                        }
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!pinConfig ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPinError(null);
+                          setPinMode('setup');
+                        }}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#1B4D3E] hover:bg-[#143D31] rounded-lg transition-colors cursor-pointer"
+                      >
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>Configurar PIN</span>
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPinError(null);
+                            setPinMode('change');
+                          }}
+                          className="px-3.5 py-2 text-xs font-medium text-[#1C1917] bg-[#FAF8F5] hover:bg-[#F3EFE8] border border-[#E5DFD5] rounded-lg transition-colors cursor-pointer"
+                        >
+                          Cambiar PIN
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPinError(null);
+                            setPinMode('disable');
+                          }}
+                          className="px-3.5 py-2 text-xs font-medium text-[#B91C1C] bg-[#FAF8F5] hover:bg-[#B91C1C]/8 border border-[#E5DFD5] rounded-lg transition-colors cursor-pointer"
+                        >
+                          Desactivar PIN
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+
+                {/* Auto-lock timeout options */}
+                {pinConfig && (
+                  <div className="pt-4 border-t border-[#EFEAE1] space-y-2.5">
+                    <p className="text-xs font-medium text-[#6B645C]">
+                      Bloqueo por inactividad
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                      {AUTO_LOCK_OPTIONS.map((opt) => {
+                        const active = selectedAutoLock === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => handleAutoLockChange(opt.value)}
+                            className={`p-3 rounded-lg border text-left transition-colors cursor-pointer ${
+                              active
+                                ? 'border-[#1B4D3E] bg-[#1B4D3E]/8'
+                                : 'border-[#E5DFD5] bg-[#FAF8F5] hover:bg-white'
+                            }`}
+                          >
+                            <p className="text-xs font-semibold text-[#1C1917]">
+                              {opt.label}
+                            </p>
+                            <p className="text-[11px] text-[#6B645C] mt-0.5">
+                              {opt.hint}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Setup / Change / Disable PIN Form */}
+            {pinMode !== 'idle' && (
+              <form
+                onSubmit={handlePinSubmit}
+                className="pt-4 border-t border-[#EFEAE1] space-y-4 max-w-md"
               >
-                <Lock className="w-3.5 h-3.5" />
-                <span>Bloquear ahora</span>
-              </button>
+                <p className="text-sm font-semibold text-[#1C1917]">
+                  {pinMode === 'setup'
+                    ? 'Crear nuevo PIN de 4 dígitos'
+                    : pinMode === 'change'
+                      ? 'Cambiar tu PIN actual'
+                      : 'Confirma tu PIN para desactivarlo'}
+                </p>
+
+                {(pinMode === 'change' || pinMode === 'disable') && (
+                  <div>
+                    <label
+                      htmlFor="pin-current"
+                      className="block text-xs font-medium text-[#6B645C] mb-1"
+                    >
+                      PIN actual
+                    </label>
+                    <input
+                      id="pin-current"
+                      type="password"
+                      inputMode="numeric"
+                      maxLength={4}
+                      autoComplete="off"
+                      value={currentPinInput}
+                      onChange={(e) =>
+                        setCurrentPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
+                      }
+                      placeholder="••••"
+                      className="w-full h-10 px-3 bg-[#FAF8F5] border border-[#E5DFD5] focus:border-[#1B4D3E] focus:bg-white rounded-lg text-base tracking-[0.4em] num-tabular text-[#1C1917] outline-none"
+                    />
+                  </div>
+                )}
+
+                {(pinMode === 'setup' || pinMode === 'change') && (
+                  <>
+                    <div>
+                      <label
+                        htmlFor="pin-new"
+                        className="block text-xs font-medium text-[#6B645C] mb-1"
+                      >
+                        Nuevo PIN (4 dígitos)
+                      </label>
+                      <input
+                        id="pin-new"
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        autoComplete="off"
+                        value={newPinInput}
+                        onChange={(e) =>
+                          setNewPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
+                        }
+                        placeholder="••••"
+                        className="w-full h-10 px-3 bg-[#FAF8F5] border border-[#E5DFD5] focus:border-[#1B4D3E] focus:bg-white rounded-lg text-base tracking-[0.4em] num-tabular text-[#1C1917] outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="pin-confirm"
+                        className="block text-xs font-medium text-[#6B645C] mb-1"
+                      >
+                        Confirma el nuevo PIN
+                      </label>
+                      <input
+                        id="pin-confirm"
+                        type="password"
+                        inputMode="numeric"
+                        maxLength={4}
+                        autoComplete="off"
+                        value={confirmPinInput}
+                        onChange={(e) =>
+                          setConfirmPinInput(
+                            e.target.value.replace(/\D/g, '').slice(0, 4),
+                          )
+                        }
+                        placeholder="••••"
+                        className="w-full h-10 px-3 bg-[#FAF8F5] border border-[#E5DFD5] focus:border-[#1B4D3E] focus:bg-white rounded-lg text-base tracking-[0.4em] num-tabular text-[#1C1917] outline-none"
+                      />
+                    </div>
+                  </>
+                )}
+
+                {pinError && (
+                  <p role="alert" className="text-xs font-medium text-[#B91C1C]">
+                    {pinError}
+                  </p>
+                )}
+
+                <div className="flex items-center gap-2.5 pt-1">
+                  <button
+                    type="submit"
+                    disabled={savingPin}
+                    className={`px-4 py-2 text-xs font-medium text-white rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                      pinMode === 'disable'
+                        ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
+                        : 'bg-[#1B4D3E] hover:bg-[#143D31]'
+                    }`}
+                  >
+                    {savingPin
+                      ? 'Verificando...'
+                      : pinMode === 'disable'
+                        ? 'Desactivar PIN'
+                        : 'Guardar PIN'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetPinForm}
+                    className="px-3.5 py-2 text-xs font-medium text-[#6B645C] hover:text-[#1C1917] cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
             )}
           </div>
 
-          {/* Status & Action Buttons */}
-          {pinMode === 'idle' && (
-            <div className="pt-4 border-t border-[#EFEAE1] space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-medium text-[#1C1917]">
-                    Estado actual:{' '}
-                    <span
-                      className={
-                        pinConfig
-                          ? 'text-[#166534] font-semibold'
-                          : 'text-[#6B645C]'
-                      }
-                    >
-                      {pinConfig ? 'PIN activo en este dispositivo' : 'Sin PIN configurado'}
-                    </span>
-                  </p>
-                  {pinConfig && (
-                    <p className="text-xs text-[#6B645C] mt-0.5">
-                      Bloqueo automático:{' '}
-                      {
-                        AUTO_LOCK_OPTIONS.find(
-                          (o) => o.value === pinConfig.autoLockMinutes,
-                        )?.label
-                      }
-                    </p>
-                  )}
-                </div>
+          {/* Legal & Privacy Documentation Card */}
+          <div className="surface-card rounded-xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#1B4D3E]/10 text-[#1B4D3E] flex items-center justify-center shrink-0">
+                <FileText className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-[#1C1917]">
+                  Privacidad y documentos legales
+                </h2>
+                <p className="text-xs text-[#6B645C] mt-0.5 max-w-xl leading-relaxed">
+                  Consulta cómo protegemos tu información financiera, el uso opcional de herramientas de IA y tus derechos de exportación o borrado.
+                </p>
+              </div>
+            </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {!pinConfig ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPinError(null);
-                        setPinMode('setup');
-                      }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#1B4D3E] hover:bg-[#143D31] rounded-lg transition-colors cursor-pointer"
-                    >
-                      <Lock className="w-3.5 h-3.5" />
-                      <span>Configurar PIN</span>
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPinError(null);
-                          setPinMode('change');
-                        }}
-                        className="px-3.5 py-2 text-xs font-medium text-[#1C1917] bg-[#FAF8F5] hover:bg-[#F3EFE8] border border-[#E5DFD5] rounded-lg transition-colors cursor-pointer"
-                      >
-                        Cambiar PIN
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setPinError(null);
-                          setPinMode('disable');
-                        }}
-                        className="px-3.5 py-2 text-xs font-medium text-[#B91C1C] bg-[#FAF8F5] hover:bg-[#B91C1C]/8 border border-[#E5DFD5] rounded-lg transition-colors cursor-pointer"
-                      >
-                        Desactivar PIN
-                      </button>
-                    </>
-                  )}
+            <div className="pt-3 border-t border-[#EFEAE1] flex flex-wrap items-center gap-2.5">
+              <a
+                href="/privacidad"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenLegalDocument('privacy');
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1C1917] bg-[#FAF8F5] hover:bg-[#F3EFE8] border border-[#E5DFD5] rounded-lg transition-colors"
+              >
+                <span>Política de privacidad</span>
+                <ExternalLink className="w-3.5 h-3.5 text-[#6B645C]" aria-hidden="true" />
+              </a>
+              <a
+                href="/terminos"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onOpenLegalDocument('terms');
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1C1917] bg-[#FAF8F5] hover:bg-[#F3EFE8] border border-[#E5DFD5] rounded-lg transition-colors"
+              >
+                <span>Términos y condiciones</span>
+                <ExternalLink className="w-3.5 h-3.5 text-[#6B645C]" aria-hidden="true" />
+              </a>
+            </div>
+          </div>
+
+          {/* Permanent Account Deletion (App Store / Google Play Compliance) */}
+          <div className="surface-card rounded-xl border-[#E5C9C9] p-5 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#B91C1C]/10 text-[#B91C1C] flex items-center justify-center shrink-0">
+                  <AlertTriangle className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-base font-semibold text-[#1C1917]">
+                    Eliminar cuenta permanentemente
+                  </h2>
+                  <p className="text-xs text-[#6B645C] mt-0.5 max-w-xl leading-relaxed">
+                    Esta acción es irreversible. Borrará de forma permanente todas tus cuentas, movimientos, categorías, deudas y abonos, presupuestos, metas, gastos fijos, cuentas por cobrar, reglas automáticas, capturas locales y tu acceso asociado a <span className="font-medium text-[#1C1917]">{userEmail}</span>.
+                  </p>
                 </div>
               </div>
 
-              {/* Auto-lock timeout options */}
-              {pinConfig && (
-                <div className="pt-4 border-t border-[#EFEAE1] space-y-2.5">
-                  <p className="text-xs font-medium text-[#6B645C]">
-                    Bloqueo por inactividad
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                    {AUTO_LOCK_OPTIONS.map((opt) => {
-                      const active = selectedAutoLock === opt.value;
-                      return (
-                        <button
-                          key={opt.value}
-                          type="button"
-                          onClick={() => handleAutoLockChange(opt.value)}
-                          className={`p-3 rounded-lg border text-left transition-colors cursor-pointer ${
-                            active
-                              ? 'border-[#1B4D3E] bg-[#1B4D3E]/8'
-                              : 'border-[#E5DFD5] bg-[#FAF8F5] hover:bg-white'
-                          }`}
-                        >
-                          <p className="text-xs font-semibold text-[#1C1917]">
-                            {opt.label}
-                          </p>
-                          <p className="text-[11px] text-[#6B645C] mt-0.5">
-                            {opt.hint}
-                          </p>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Setup / Change / Disable PIN Form */}
-          {pinMode !== 'idle' && (
-            <form
-              onSubmit={handlePinSubmit}
-              className="pt-4 border-t border-[#EFEAE1] space-y-4 max-w-md"
-            >
-              <p className="text-sm font-semibold text-[#1C1917]">
-                {pinMode === 'setup'
-                  ? 'Crear nuevo PIN de 4 dígitos'
-                  : pinMode === 'change'
-                    ? 'Cambiar tu PIN actual'
-                    : 'Confirma tu PIN para desactivarlo'}
-              </p>
-
-              {(pinMode === 'change' || pinMode === 'disable') && (
-                <div>
-                  <label
-                    htmlFor="pin-current"
-                    className="block text-xs font-medium text-[#6B645C] mb-1"
-                  >
-                    PIN actual
-                  </label>
-                  <input
-                    id="pin-current"
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={4}
-                    autoComplete="off"
-                    value={currentPinInput}
-                    onChange={(e) =>
-                      setCurrentPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
-                    }
-                    placeholder="••••"
-                    className="w-full h-10 px-3 bg-[#FAF8F5] border border-[#E5DFD5] focus:border-[#1B4D3E] focus:bg-white rounded-lg text-base tracking-[0.4em] num-tabular text-[#1C1917] outline-none"
-                  />
-                </div>
-              )}
-
-              {(pinMode === 'setup' || pinMode === 'change') && (
-                <>
-                  <div>
-                    <label
-                      htmlFor="pin-new"
-                      className="block text-xs font-medium text-[#6B645C] mb-1"
-                    >
-                      Nuevo PIN (4 dígitos)
-                    </label>
-                    <input
-                      id="pin-new"
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={4}
-                      autoComplete="off"
-                      value={newPinInput}
-                      onChange={(e) =>
-                        setNewPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))
-                      }
-                      placeholder="••••"
-                      className="w-full h-10 px-3 bg-[#FAF8F5] border border-[#E5DFD5] focus:border-[#1B4D3E] focus:bg-white rounded-lg text-base tracking-[0.4em] num-tabular text-[#1C1917] outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="pin-confirm"
-                      className="block text-xs font-medium text-[#6B645C] mb-1"
-                    >
-                      Confirma el nuevo PIN
-                    </label>
-                    <input
-                      id="pin-confirm"
-                      type="password"
-                      inputMode="numeric"
-                      maxLength={4}
-                      autoComplete="off"
-                      value={confirmPinInput}
-                      onChange={(e) =>
-                        setConfirmPinInput(
-                          e.target.value.replace(/\D/g, '').slice(0, 4),
-                        )
-                      }
-                      placeholder="••••"
-                      className="w-full h-10 px-3 bg-[#FAF8F5] border border-[#E5DFD5] focus:border-[#1B4D3E] focus:bg-white rounded-lg text-base tracking-[0.4em] num-tabular text-[#1C1917] outline-none"
-                    />
-                  </div>
-                </>
-              )}
-
-              {pinError && (
-                <p role="alert" className="text-xs font-medium text-[#B91C1C]">
-                  {pinError}
-                </p>
-              )}
-
-              <div className="flex items-center gap-2.5 pt-1">
-                <button
-                  type="submit"
-                  disabled={savingPin}
-                  className={`px-4 py-2 text-xs font-medium text-white rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
-                    pinMode === 'disable'
-                      ? 'bg-[#B91C1C] hover:bg-[#991B1B]'
-                      : 'bg-[#1B4D3E] hover:bg-[#143D31]'
-                  }`}
-                >
-                  {savingPin
-                    ? 'Verificando...'
-                    : pinMode === 'disable'
-                      ? 'Desactivar PIN'
-                      : 'Guardar PIN'}
-                </button>
+              {!deletePanelOpen && (
                 <button
                   type="button"
-                  onClick={resetPinForm}
-                  className="px-3.5 py-2 text-xs font-medium text-[#6B645C] hover:text-[#1C1917] cursor-pointer"
+                  onClick={() => {
+                    setDeleteAccountError(null);
+                    setDeleteConfirmText('');
+                    setDeletePanelOpen(true);
+                  }}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#B91C1C] bg-[#FAF8F5] hover:bg-[#B91C1C]/10 border border-[#E5C9C9] rounded-lg transition-colors cursor-pointer shrink-0"
                 >
-                  Cancelar
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Eliminar cuenta</span>
                 </button>
-              </div>
-            </form>
-          )}
+              )}
+            </div>
+
+            {deletePanelOpen && (
+              <form
+                onSubmit={handleConfirmPermanentDelete}
+                className="pt-4 border-t border-[#EFEAE1] space-y-4 max-w-lg"
+              >
+                <div className="rounded-lg bg-[#B91C1C]/6 border border-[#B91C1C]/20 p-3.5 text-xs text-[#7F1D1D] leading-relaxed">
+                  Si deseas conservar un respaldo de tus finanzas, exporta tu archivo JSON o CSV antes de continuar. Por seguridad, es posible que te pidamos confirmar tu identidad nuevamente con Google antes de completar el borrado.
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="delete-account-confirm"
+                    className="block text-xs font-medium text-[#6B645C] mb-1.5"
+                  >
+                    Escribe <span className="font-semibold text-[#B91C1C]">ELIMINAR</span> para confirmar
+                  </label>
+                  <input
+                    id="delete-account-confirm"
+                    type="text"
+                    autoComplete="off"
+                    value={deleteConfirmText}
+                    onChange={(e) => {
+                      setDeleteConfirmText(e.target.value);
+                      if (deleteAccountError) setDeleteAccountError(null);
+                    }}
+                    disabled={deletingAccount}
+                    placeholder="ELIMINAR"
+                    className="w-full h-10 px-3 bg-[#FAF8F5] border border-[#E5DFD5] focus:border-[#B91C1C] focus:bg-white rounded-lg text-sm text-[#1C1917] outline-none"
+                  />
+                </div>
+
+                {deleteAccountError && (
+                  <p role="alert" className="text-xs font-medium text-[#B91C1C]">
+                    {deleteAccountError}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="submit"
+                    disabled={
+                      deletingAccount ||
+                      deleteConfirmText.trim().toUpperCase() !== 'ELIMINAR'
+                    }
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-[#B91C1C] hover:bg-[#991B1B] rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>
+                      {deletingAccount
+                        ? 'Eliminando cuenta y datos...'
+                        : 'Confirmar eliminación definitiva'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingAccount}
+                    onClick={() => {
+                      setDeletePanelOpen(false);
+                      setDeleteConfirmText('');
+                      setDeleteAccountError(null);
+                    }}
+                    className="px-3.5 py-2 text-xs font-medium text-[#6B645C] hover:text-[#1C1917] cursor-pointer disabled:opacity-50"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       )}
 

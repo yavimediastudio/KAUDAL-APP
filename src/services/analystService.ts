@@ -18,6 +18,7 @@ import {
   type RecurringExpense,
   type Transaction,
 } from '../types/finance';
+import { apiUrl } from '../utils/apiBase';
 import {
   computePortfolioConsolidation,
   formatMonthLabel,
@@ -280,7 +281,7 @@ async function postAnalystJson(
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), ANALYST_CLIENT_TIMEOUT_MS);
   try {
-    return await fetch(url, {
+    return await fetch(apiUrl(url), {
       method: 'POST',
       headers,
       body: JSON.stringify(body),

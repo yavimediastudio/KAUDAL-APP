@@ -5168,3 +5168,116 @@ export async function restoreFullBackupMerge(
   };
 }
 
+/**
+ * Permanently deletes all Firestore data owned by `userId` across every
+ * subcollection (including nested debt payments) and finally deletes the
+ * `/users/{userId}` document itself.
+ *
+ * Deletion order is critical: every subcollection rule verifies that the
+ * parent `/users/{userId}` document still exists, and each debt's `payments`
+ * subcollection rule requires `!existsAfter(.../debts/{debtId})`.
+ */
+export async function deleteAllUserFirestoreData(userId: string): Promise<void> {
+  const BATCH_LIMIT = 450;
+
+  const commitDeletes = async (
+    refs: Array<ReturnType<typeof doc>>,
+  ): Promise<void> => {
+    for (let i = 0; i < refs.length; i += BATCH_LIMIT) {
+      const slice = refs.slice(i, i + BATCH_LIMIT);
+      const batch = writeBatch(db);
+      for (const ref of slice) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+  };
+
+  // 1. Delete debts together with their nested `payments` subcollections.
+  try {
+    const debtsSnap = await getDocs(
+      query(
+        collection(db, 'users', userId, 'debts'),
+        where('userId', '==', userId),
+      ),
+    );
+
+    for (const debtDoc of debtsSnap.docs) {
+      const paymentsSnap = await getDocs(
+        query(
+          collection(db, 'users', userId, 'debts', debtDoc.id, 'payments'),
+          where('userId', '==', userId),
+        ),
+      );
+      const paymentRefs = paymentsSnap.docs.map((p) => p.ref);
+
+      // Delete the parent debt doc in the first batch alongside its payments
+      // so `!existsAfter(.../debts/{debtId})` holds for both this batch and
+      // any overflow batches if a debt ever has > 449 payments.
+      const firstBatch = writeBatch(db);
+      firstBatch.delete(debtDoc.ref);
+      const firstSlice = paymentRefs.slice(0, BATCH_LIMIT - 1);
+      for (const paymentRef of firstSlice) {
+        firstBatch.delete(paymentRef);
+      }
+      await firstBatch.commit();
+
+      if (paymentRefs.length > BATCH_LIMIT - 1) {
+        await commitDeletes(paymentRefs.slice(BATCH_LIMIT - 1));
+      }
+    }
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.DELETE,
+      `users/${userId}/debts`,
+    );
+  }
+
+  // 2. Delete all remaining flat subcollections while `/users/{userId}` still exists.
+  const flatCollections = [
+    'transactions',
+    'balanceUpdates',
+    'receiptCaptures',
+    'recurringExpenses',
+    'budgets',
+    'goals',
+    'receivables',
+    'autoRules',
+    'accounts',
+    'categories',
+  ] as const;
+
+  for (const colName of flatCollections) {
+    try {
+      const snap = await getDocs(
+        query(
+          collection(db, 'users', userId, colName),
+          where('userId', '==', userId),
+        ),
+      );
+      if (!snap.empty) {
+        await commitDeletes(snap.docs.map((d) => d.ref));
+      }
+    } catch (error) {
+      handleFirestoreError(
+        error,
+        OperationType.DELETE,
+        `users/${userId}/${colName}`,
+      );
+    }
+  }
+
+  // 3. Finally delete the parent `/users/{userId}` profile document.
+  try {
+    const userRef = doc(db, 'users', userId);
+    const userSnap = await getDoc(userRef);
+    if (userSnap.exists()) {
+      await deleteDoc(userRef);
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `users/${userId}`);
+  }
+}
+
+

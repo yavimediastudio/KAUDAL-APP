@@ -5,6 +5,7 @@ import type {
   ParseVoiceRequest,
   ParseVoiceResponse,
 } from '../types/voice';
+import { apiUrl } from '../utils/apiBase';
 import { extractApiResponseMessage } from '../utils/apiResponse';
 import { getTodayDateKey } from '../utils/format';
 
@@ -53,7 +54,7 @@ export async function parseTransactionVoice(params: {
 
   let res: Response;
   try {
-    res = await fetch('/api/transactions/parse-voice', {
+    res = await fetch(apiUrl('/api/transactions/parse-voice'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

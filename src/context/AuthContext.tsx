@@ -1,6 +1,8 @@
 import {
+  deleteUser,
   getRedirectResult,
   onAuthStateChanged,
+  reauthenticateWithPopup,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -15,7 +17,12 @@ import {
   type ReactNode,
 } from 'react';
 import { auth, googleProvider } from '../lib/firebase';
-import { ensureUserProfileAndSeed } from '../services/financeService';
+import {
+  deleteAllUserFirestoreData,
+  ensureUserProfileAndSeed,
+} from '../services/financeService';
+import { clearCaptureMediaForUser } from '../utils/captureVaultDb';
+import { clearPinCode } from '../utils/pinLock';
 
 interface AuthContextValue {
   user: User | null;
@@ -26,10 +33,32 @@ interface AuthContextValue {
   profileError: Error | null;
   signInWithGoogle: () => Promise<void>;
   signOutUser: () => Promise<void>;
+  deleteAccountPermanently: () => Promise<void>;
   retryProfileInit: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+const RECENT_LOGIN_MAX_AGE_MS = 4 * 60 * 1000;
+
+function clearLocalUserCaches(userId: string): void {
+  clearPinCode(userId);
+  if (typeof window === 'undefined') return;
+  try {
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && key.includes(userId)) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -131,6 +160,79 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signOut(auth);
   }, []);
 
+  const deleteAccountPermanently = useCallback(async () => {
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      throw new Error('Tu sesión ya no está activa. Inicia sesión nuevamente.');
+    }
+
+    const uid = currentUser.uid;
+    const lastSignInMs = currentUser.metadata.lastSignInTime
+      ? Date.parse(currentUser.metadata.lastSignInTime)
+      : NaN;
+    const needsRecentReauth =
+      !Number.isFinite(lastSignInMs) ||
+      Date.now() - lastSignInMs > RECENT_LOGIN_MAX_AGE_MS;
+
+    const verifyGoogleIdentity = async () => {
+      try {
+        await reauthenticateWithPopup(currentUser, googleProvider);
+      } catch (err: unknown) {
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code)
+            : '';
+        if (
+          code === 'auth/popup-closed-by-user' ||
+          code === 'auth/cancelled-popup-request'
+        ) {
+          throw new Error(
+            'Se canceló la verificación con Google. Tu cuenta y tus datos siguen intactos.',
+          );
+        }
+        if (code === 'auth/popup-blocked') {
+          throw new Error(
+            'Tu navegador bloqueó la ventana de verificación de Google. Permite ventanas emergentes o cierra sesión y vuelve a entrar antes de eliminar tu cuenta.',
+          );
+        }
+        if (code === 'auth/user-mismatch') {
+          throw new Error(
+            'Debes confirmar con la misma cuenta de Google con la que iniciaste sesión.',
+          );
+        }
+        throw new Error(
+          'No pudimos confirmar tu identidad con Google. Cierra sesión, vuelve a entrar e intenta de nuevo.',
+        );
+      }
+    };
+
+    // Re-authenticate BEFORE deleting any Firestore data so cancelling never leaves partial state.
+    if (needsRecentReauth) {
+      await verifyGoogleIdentity();
+    }
+
+    await deleteAllUserFirestoreData(uid);
+    await clearCaptureMediaForUser(uid);
+    clearLocalUserCaches(uid);
+
+    try {
+      await deleteUser(currentUser);
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/requires-recent-login') {
+        await verifyGoogleIdentity();
+        await deleteUser(currentUser);
+      } else {
+        throw new Error(
+          'Tus datos financieros fueron borrados, pero no pudimos eliminar el acceso de Google. Cierra sesión, vuelve a entrar e intenta una vez más.',
+        );
+      }
+    }
+  }, []);
+
   const retryProfileInit = useCallback(() => {
     setRetryTick((prev) => prev + 1);
   }, []);
@@ -146,6 +248,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profileError,
         signInWithGoogle,
         signOutUser,
+        deleteAccountPermanently,
         retryProfileInit,
       }}
     >
