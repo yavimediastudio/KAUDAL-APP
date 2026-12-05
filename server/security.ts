@@ -30,23 +30,37 @@ let cachedFirebaseApiKey: string | null = null;
 
 function getFirebaseWebApiKey(): string | null {
   if (cachedFirebaseApiKey !== null) return cachedFirebaseApiKey;
-  try {
-    const configPath = path.resolve(
-      __dirname,
-      '..',
-      'firebase-applet-config.json',
-    );
-    if (!fs.existsSync(configPath)) return null;
-    const raw = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
-      apiKey?: unknown;
-    };
-    if (typeof raw.apiKey === 'string' && raw.apiKey.trim().length > 0) {
-      cachedFirebaseApiKey = raw.apiKey.trim();
-      return cachedFirebaseApiKey;
-    }
-  } catch {
-    return null;
+
+  const envKey = (
+    process.env.FIREBASE_API_KEY ??
+    process.env.VITE_FIREBASE_API_KEY ??
+    ''
+  ).trim();
+  if (envKey.length > 0) {
+    cachedFirebaseApiKey = envKey;
+    return cachedFirebaseApiKey;
   }
+
+  const candidatePaths = [
+    path.resolve(__dirname, '..', 'firebase-applet-config.json'),
+    path.resolve(process.cwd(), 'firebase-applet-config.json'),
+  ];
+
+  for (const configPath of candidatePaths) {
+    try {
+      if (!fs.existsSync(configPath)) continue;
+      const raw = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as {
+        apiKey?: unknown;
+      };
+      if (typeof raw.apiKey === 'string' && raw.apiKey.trim().length > 0) {
+        cachedFirebaseApiKey = raw.apiKey.trim();
+        return cachedFirebaseApiKey;
+      }
+    } catch {
+      // Try next candidate path
+    }
+  }
+
   return null;
 }
 

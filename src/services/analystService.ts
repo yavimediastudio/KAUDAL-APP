@@ -26,6 +26,7 @@ import {
   resolveAccountLiveValuation,
   toCOP,
 } from '../utils/format';
+import { extractApiResponseMessage } from '../utils/apiResponse';
 import type { BinancePriceMap, BinanceUsdtCopQuote } from './binanceService';
 
 export function buildFinancialAnalystSnapshot(params: {
@@ -310,16 +311,15 @@ export async function requestFinancialDiagnosis(
   const payload = (await res.json().catch(() => ({}))) as {
     diagnosis?: FinancialDiagnosis;
     generatedAt?: number;
-    error?: string;
+    error?: unknown;
   };
 
   if (!res.ok || !payload.diagnosis) {
-    throw new Error(
-      payload.error ||
-        (res.status === 503
-          ? 'El servicio de IA está con alta demanda temporal. Intenta de nuevo en unos segundos.'
-          : 'No se pudo generar el diagnóstico financiero en este momento.'),
-    );
+    const fallback =
+      res.status === 503
+        ? 'El servicio de IA está con alta demanda temporal. Intenta de nuevo en unos segundos.'
+        : 'No se pudo generar el diagnóstico financiero en este momento.';
+    throw new Error(extractApiResponseMessage(payload, res.status, fallback));
   }
 
   return {
@@ -364,16 +364,15 @@ export async function sendAnalystChatMessage(
     reply?: string;
     actions?: AnalystProposedAction[];
     generatedAt?: number;
-    error?: string;
+    error?: unknown;
   };
 
   if (!res.ok || (typeof payload.reply !== 'string' && !Array.isArray(payload.actions))) {
-    throw new Error(
-      payload.error ||
-        (res.status === 503
-          ? 'El servicio de IA está con alta demanda temporal. Intenta de nuevo en unos segundos.'
-          : 'No se pudo obtener respuesta del analista en este momento.'),
-    );
+    const fallback =
+      res.status === 503
+        ? 'El servicio de IA está con alta demanda temporal. Intenta de nuevo en unos segundos.'
+        : 'No se pudo obtener respuesta del analista en este momento.';
+    throw new Error(extractApiResponseMessage(payload, res.status, fallback));
   }
 
   return {

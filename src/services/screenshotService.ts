@@ -5,6 +5,7 @@ import type {
   ParseScreenshotRequest,
   ParseScreenshotResponse,
 } from '../types/screenshot';
+import { extractApiResponseMessage } from '../utils/apiResponse';
 import { getTodayDateKey } from '../utils/format';
 
 const PARSE_TIMEOUT_MS = 65_000;
@@ -73,16 +74,15 @@ export async function parseTransactionScreenshot(params: {
   }
 
   const body = (await res.json().catch(() => ({}))) as Partial<ParseScreenshotResponse> & {
-    error?: string;
+    error?: unknown;
   };
 
   if (!res.ok || !body.parsed) {
-    throw new Error(
-      body.error ||
-        (res.status === 413
-          ? 'La imagen es demasiado grande. Intenta con una captura más ligera.'
-          : 'No pudimos leer esta captura. Intenta con otra imagen o ingresa los datos manualmente.'),
-    );
+    const fallback =
+      res.status === 413
+        ? 'La imagen es demasiado grande. Intenta con una captura más ligera.'
+        : 'No pudimos leer esta captura. Intenta con otra imagen o ingresa los datos manualmente.';
+    throw new Error(extractApiResponseMessage(body, res.status, fallback));
   }
 
   return body.parsed;

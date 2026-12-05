@@ -11,6 +11,7 @@ import {
   resolveAccountConsolidationGroup,
   resolveAccountLiveValuation,
 } from '../utils/format';
+import { extractApiResponseMessage } from '../utils/apiResponse';
 import type { BinancePriceMap } from './binanceService';
 
 const NEWS_CACHE_PREFIX = 'caudal_news_briefing_v1:';
@@ -148,16 +149,15 @@ export async function fetchEconomicNewsBriefing(
     const payload = (await res.json().catch(() => ({}))) as {
       briefing?: EconomicNewsBriefing;
       fromCache?: boolean;
-      error?: string;
+      error?: unknown;
     };
 
     if (!res.ok || !payload.briefing) {
-      throw new Error(
-        payload.error ||
-          (res.status === 503
-            ? 'El servicio de noticias económicas está con alta demanda temporal. Intenta de nuevo en unos segundos.'
-            : 'No se pudieron cargar las noticias económicas en este momento.'),
-      );
+      const fallback =
+        res.status === 503
+          ? 'El servicio de noticias económicas está con alta demanda temporal. Intenta de nuevo en unos segundos.'
+          : 'No se pudieron cargar las noticias económicas en este momento.';
+      throw new Error(extractApiResponseMessage(payload, res.status, fallback));
     }
 
     return {

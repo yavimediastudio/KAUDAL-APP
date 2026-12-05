@@ -5,6 +5,7 @@ import type {
   ParseVoiceRequest,
   ParseVoiceResponse,
 } from '../types/voice';
+import { extractApiResponseMessage } from '../utils/apiResponse';
 import { getTodayDateKey } from '../utils/format';
 
 const VOICE_PARSE_TIMEOUT_MS = 35_000;
@@ -76,16 +77,15 @@ export async function parseTransactionVoice(params: {
   }
 
   const body = (await res.json().catch(() => ({}))) as Partial<ParseVoiceResponse> & {
-    error?: string;
+    error?: unknown;
   };
 
   if (!res.ok || !body.parsed) {
-    throw new Error(
-      body.error ||
-        (res.status === 413
-          ? 'El audio es demasiado largo. Intenta dictar en menos de 15 segundos.'
-          : 'No pudimos interpretar tu dictado. Intenta nuevamente diciendo monto, concepto y cuenta.'),
-    );
+    const fallback =
+      res.status === 413
+        ? 'El audio es demasiado largo. Intenta dictar en menos de 15 segundos.'
+        : 'No pudimos interpretar tu dictado. Intenta nuevamente diciendo monto, concepto y cuenta.';
+    throw new Error(extractApiResponseMessage(body, res.status, fallback));
   }
 
   return body.parsed;
