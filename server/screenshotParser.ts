@@ -14,6 +14,7 @@ import type {
   ScreenshotIntent,
 } from '../src/types/screenshot.ts';
 import { verifyFirebaseRequestUser } from './analyst.ts';
+import { createServerGeminiClient } from './geminiConfig.ts';
 
 const GEMINI_MODEL = 'gemini-4-hydrogen';
 const GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
@@ -23,17 +24,7 @@ const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = (process.env.GEMINI_API_KEY ?? '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    return null;
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: { 'User-Agent': 'aistudio-build' },
-      timeout: GEMINI_ATTEMPT_TIMEOUT_MS,
-    },
-  });
+  return createServerGeminiClient(GEMINI_ATTEMPT_TIMEOUT_MS);
 }
 
 function isRetryableGeminiError(err: unknown): boolean {

@@ -14,6 +14,7 @@ import type {
   FinancialDiagnosis,
   HealthLabel,
 } from '../src/types/analyst.ts';
+import { createServerGeminiClient } from './geminiConfig.ts';
 import { verifyFirebaseRequestUser } from './security.ts';
 
 export { verifyFirebaseRequestUser };
@@ -26,17 +27,7 @@ const MAX_HISTORY_TURNS = 12;
 const MAX_HISTORY_TEXT_LENGTH = 2500;
 
 function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = (process.env.GEMINI_API_KEY ?? '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    return null;
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: { 'User-Agent': 'aistudio-build' },
-      timeout: GEMINI_ATTEMPT_TIMEOUT_MS,
-    },
-  });
+  return createServerGeminiClient(GEMINI_ATTEMPT_TIMEOUT_MS);
 }
 
 function isRetryableGeminiError(err: unknown): boolean {

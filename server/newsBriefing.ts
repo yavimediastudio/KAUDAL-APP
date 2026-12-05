@@ -18,6 +18,7 @@ import type {
   NewsTopic,
 } from '../src/types/news.ts';
 import { verifyFirebaseRequestUser } from './analyst.ts';
+import { createServerGeminiClient } from './geminiConfig.ts';
 
 const GEMINI_MODEL = 'gemini-4-hydrogen';
 const GEMINI_FALLBACK_MODEL = 'gemini-3.1-flash-lite';
@@ -70,17 +71,7 @@ interface LiveCryptoBenchmarks {
 const briefingCache = new Map<string, CachedBriefingEntry>();
 
 function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = (process.env.GEMINI_API_KEY ?? '').trim();
-  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-    return null;
-  }
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: { 'User-Agent': 'aistudio-build' },
-      timeout: GEMINI_ENRICH_TIMEOUT_MS,
-    },
-  });
+  return createServerGeminiClient(GEMINI_ENRICH_TIMEOUT_MS);
 }
 
 function sanitizeText(val: unknown, maxLen: number): string {

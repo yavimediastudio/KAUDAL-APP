@@ -1,5 +1,6 @@
 import express, { type Express, type Request, type Response } from 'express';
 import { handleAnalystChat, handleAnalystDiagnose } from './analyst.ts';
+import { resolveGeminiApiKey } from './geminiConfig.ts';
 import { handleEconomicNewsBriefing } from './newsBriefing.ts';
 import { handleParseTransactionScreenshot } from './screenshotParser.ts';
 import {
@@ -353,6 +354,15 @@ export function createApiApp(): Express {
 
   const largeJsonParser = express.json({ limit: '8mb' });
   const standardJsonParser = express.json({ limit: '500kb' });
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      ok: true,
+      aiConfigured: Boolean(resolveGeminiApiKey()),
+      environment: process.env.VERCEL_ENV || process.env.NODE_ENV || 'development',
+    });
+  });
 
   app.post(
     '/api/transactions/parse-screenshot',

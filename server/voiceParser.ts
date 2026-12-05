@@ -1,6 +1,7 @@
 import { GoogleGenAI, ThinkingLevel, Type, type Schema } from '@google/genai';
 import type { Request, Response } from 'express';
 import { verifyFirebaseRequestUser } from './analyst.ts';
+import { createServerGeminiClient, resolveGeminiApiKey } from './geminiConfig.ts';
 import type {
   ScreenshotAccountContext,
   ScreenshotCategoryContext,
@@ -34,15 +35,10 @@ let cachedClient: GoogleGenAI | null = null;
 let cachedKey = '';
 
 function getAiClient(): GoogleGenAI | null {
-  const apiKey = (process.env.GEMINI_API_KEY ?? '').trim();
+  const apiKey = resolveGeminiApiKey();
   if (!apiKey) return null;
   if (!cachedClient || cachedKey !== apiKey) {
-    cachedClient = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: { 'User-Agent': 'aistudio-build' },
-      },
-    });
+    cachedClient = createServerGeminiClient();
     cachedKey = apiKey;
   }
   return cachedClient;
