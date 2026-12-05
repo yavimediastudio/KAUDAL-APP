@@ -270,6 +270,26 @@ service cloud.firestore {
         && prefs.alertReceivables is bool;
     }
 
+    function isValidOnboardingState(state) {
+      return state is map
+        && state.keys().hasAll([
+          'tourCompleted',
+          'checklistDismissed',
+          'visitedAccounts',
+          'visitedAnalyst'
+        ])
+        && state.keys().hasOnly([
+          'tourCompleted',
+          'checklistDismissed',
+          'visitedAccounts',
+          'visitedAnalyst'
+        ])
+        && state.tourCompleted is bool
+        && state.checklistDismissed is bool
+        && state.visitedAccounts is bool
+        && state.visitedAnalyst is bool;
+    }
+
     // -------------------------------------------------------------------------
     // Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
     // -------------------------------------------------------------------------
@@ -300,6 +320,7 @@ service cloud.firestore {
           'taxPrefs',
           'summaryLayout',
           'alertPrefs',
+          'onboarding',
           'createdAt',
           'updatedAt'
         ])
@@ -362,6 +383,10 @@ service cloud.firestore {
         && (
           !('alertPrefs' in data)
           || isValidAlertPrefs(data.alertPrefs)
+        )
+        && (
+          !('onboarding' in data)
+          || isValidOnboardingState(data.onboarding)
         )
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -1189,6 +1214,7 @@ service cloud.firestore {
             'taxPrefs',
             'summaryLayout',
             'alertPrefs',
+            'onboarding',
             'updatedAt'
           ])
           ||

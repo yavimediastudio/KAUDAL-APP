@@ -29,6 +29,9 @@ const STABLECOIN_SYMBOLS = new Set([
   'DAI',
   'TUSD',
   'USDP',
+  'USDE',
+  'RLUSD',
+  'USD1',
 ]);
 
 interface CachedTicker {
@@ -151,6 +154,40 @@ function parseBinance24hrPayload(
   };
 }
 
+async function fetchSingleFromOkx(
+  baseSymbol: string,
+): Promise<CachedTicker | null> {
+  const instId = `${baseSymbol}-USDT`;
+  const url = `https://www.okx.com/api/v5/market/ticker?instId=${encodeURIComponent(instId)}`;
+  try {
+    const res = await fetch(url, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      data?: Array<{ last?: string; open24h?: string }>;
+    };
+    const row = json.data?.[0];
+    if (!row) return null;
+    const lastPrice = Number(row.last);
+    if (!Number.isFinite(lastPrice) || lastPrice <= 0) return null;
+    const open24h = Number(row.open24h);
+    const change24hPct =
+      Number.isFinite(open24h) && open24h > 0
+        ? ((lastPrice - open24h) / open24h) * 100
+        : 0;
+    return {
+      symbol: baseSymbol,
+      priceUSD: lastPrice,
+      change24hPct,
+      updatedAt: Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
 async function fetchSingleFromBinance(
   baseSymbol: string,
 ): Promise<CachedTicker | null> {
@@ -161,30 +198,27 @@ async function fetchSingleFromBinance(
       headers: { Accept: 'application/json' },
       signal: AbortSignal.timeout(6000),
     });
-    if (!res.ok) {
-      if (STABLECOIN_SYMBOLS.has(baseSymbol)) {
-        return {
-          symbol: baseSymbol,
-          priceUSD: 1,
-          change24hPct: 0,
-          updatedAt: Date.now(),
-        };
-      }
-      return null;
+    if (res.ok) {
+      const json = (await res.json()) as Record<string, unknown>;
+      const parsed = parseBinance24hrPayload(baseSymbol, json);
+      if (parsed) return parsed;
     }
-    const json = (await res.json()) as Record<string, unknown>;
-    return parseBinance24hrPayload(baseSymbol, json);
   } catch {
-    if (STABLECOIN_SYMBOLS.has(baseSymbol)) {
-      return {
-        symbol: baseSymbol,
-        priceUSD: 1,
-        change24hPct: 0,
-        updatedAt: Date.now(),
-      };
-    }
-    return null;
+    // Fall through to secondary market / stablecoin fallback
   }
+
+  const okxFallback = await fetchSingleFromOkx(baseSymbol);
+  if (okxFallback) return okxFallback;
+
+  if (STABLECOIN_SYMBOLS.has(baseSymbol)) {
+    return {
+      symbol: baseSymbol,
+      priceUSD: 1,
+      change24hPct: 0,
+      updatedAt: Date.now(),
+    };
+  }
+  return null;
 }
 
 async function fetchBatchFromBinance(

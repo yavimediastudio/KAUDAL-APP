@@ -24,6 +24,7 @@ import { DebtPaymentModal } from './components/DebtPaymentModal';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { GoalContributionModal } from './components/GoalContributionModal';
 import { GoalDrawer } from './components/GoalDrawer';
+import { GuidedTourOverlay } from './components/GuidedTourOverlay';
 import { LandingGate } from './components/LandingGate';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PinLockOverlay } from './components/PinLockOverlay';
@@ -103,6 +104,7 @@ import {
   updateUserProfilePreferences,
 } from './services/financeService';
 import {
+  DEFAULT_ONBOARDING_STATE,
   DEFAULT_USD_TO_COP_RATE,
   type AccountBrandKey,
   type AccountKind,
@@ -130,6 +132,7 @@ import {
   type RecurringSection,
   type SavingsGoal,
   type SavingsGoalInput,
+  type SyncedOnboardingState,
   type SyncedSummaryLayout,
   type SyncedTaxPreferences,
   type Transaction,
@@ -167,6 +170,12 @@ import {
 import type { KaudalFullBackupPayload } from './utils/fullBackup';
 import { optimizeScreenshotFile } from './utils/imageOptimize';
 import { computePendingInterestsForAccounts } from './utils/interestAccrual';
+import {
+  areOnboardingStatesEqual,
+  loadLocalOnboardingState,
+  resolveInitialOnboardingState,
+  saveLocalOnboardingState,
+} from './utils/onboarding';
 import {
   createDefaultPeriod,
   isDateInPeriod,
@@ -353,6 +362,12 @@ function WorkspaceApp() {
   const [alertPrefs, setAlertPrefs] = useState<AlertPreferences>(() =>
     loadAlertPreferences(),
   );
+  const [onboardingState, setOnboardingState] = useState<SyncedOnboardingState>(
+    () => ({ ...DEFAULT_ONBOARDING_STATE }),
+  );
+  const [tourOpen, setTourOpen] = useState(false);
+  const lastCloudOnboardingKeyRef = useRef<string | null>(null);
+  const autoEvaluatedOnboardingUidRef = useRef<string | null>(null);
   const [editingTransaction, setEditingTransaction] =
     useState<Transaction | null>(null);
 
@@ -893,6 +908,167 @@ function WorkspaceApp() {
     },
     [user],
   );
+
+  const persistOnboardingState = useCallback(
+    (
+      updater:
+        | SyncedOnboardingState
+        | ((prev: SyncedOnboardingState) => SyncedOnboardingState),
+    ) => {
+      setOnboardingState((prev) => {
+        const next =
+          typeof updater === 'function' ? updater(prev) : updater;
+        if (areOnboardingStatesEqual(prev, next)) {
+          return prev;
+        }
+        if (user) {
+          saveLocalOnboardingState(user.uid, next);
+          const nextKey = JSON.stringify(next);
+          if (nextKey !== lastCloudOnboardingKeyRef.current) {
+            lastCloudOnboardingKeyRef.current = nextKey;
+            void updateUserProfilePreferences(user.uid, {
+              onboarding: next,
+            }).catch(() => {
+              // Keep local cache silently if offline
+            });
+          }
+        }
+        return next;
+      });
+    },
+    [user],
+  );
+
+  // Hydrate onboarding state from Firestore (or local cache) whenever user/profile loads
+  useEffect(() => {
+    if (!user) {
+      setOnboardingState({ ...DEFAULT_ONBOARDING_STATE });
+      setTourOpen(false);
+      lastCloudOnboardingKeyRef.current = null;
+      autoEvaluatedOnboardingUidRef.current = null;
+      return;
+    }
+
+    if (userProfile?.onboarding) {
+      const nextKey = JSON.stringify(userProfile.onboarding);
+      if (nextKey !== lastCloudOnboardingKeyRef.current) {
+        lastCloudOnboardingKeyRef.current = nextKey;
+        saveLocalOnboardingState(user.uid, userProfile.onboarding);
+        setOnboardingState(userProfile.onboarding);
+      }
+      return;
+    }
+
+    const local = loadLocalOnboardingState(user.uid);
+    if (local) {
+      setOnboardingState((prev) =>
+        areOnboardingStatesEqual(prev, local) ? prev : local,
+      );
+    }
+  }, [user, userProfile]);
+
+  // Safely auto-launch guided tour once for genuinely new users (zero accounts & zero transactions)
+  useEffect(() => {
+    if (
+      !user ||
+      initializingProfile ||
+      !userProfile ||
+      !accountsLoaded ||
+      !transactionsLoaded ||
+      pinLocked
+    ) {
+      return;
+    }
+
+    if (autoEvaluatedOnboardingUidRef.current === user.uid) {
+      return;
+    }
+    autoEvaluatedOnboardingUidRef.current = user.uid;
+
+    const effective = resolveInitialOnboardingState(
+      user.uid,
+      userProfile.onboarding,
+    );
+
+    if (effective.tourCompleted) {
+      return;
+    }
+
+    const hasExistingData = accounts.length > 0 || transactions.length > 0;
+    if (hasExistingData) {
+      // Do not interrupt existing users who already have financial records
+      const silentDone: SyncedOnboardingState = {
+        tourCompleted: true,
+        checklistDismissed: true,
+        visitedAccounts: accounts.length > 0 || effective.visitedAccounts,
+        visitedAnalyst: effective.visitedAnalyst,
+      };
+      persistOnboardingState(silentDone);
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setActiveSection('summary');
+      setTourOpen(true);
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    user,
+    initializingProfile,
+    userProfile,
+    accountsLoaded,
+    transactionsLoaded,
+    pinLocked,
+    accounts.length,
+    transactions.length,
+    persistOnboardingState,
+  ]);
+
+  // Track section visits automatically for the starter checklist
+  useEffect(() => {
+    if (!user || onboardingState.checklistDismissed) return;
+    if (activeSection === 'accounts' && !onboardingState.visitedAccounts) {
+      persistOnboardingState((prev) => ({ ...prev, visitedAccounts: true }));
+    } else if (activeSection === 'analyst' && !onboardingState.visitedAnalyst) {
+      persistOnboardingState((prev) => ({ ...prev, visitedAnalyst: true }));
+    }
+  }, [
+    user,
+    activeSection,
+    onboardingState.checklistDismissed,
+    onboardingState.visitedAccounts,
+    onboardingState.visitedAnalyst,
+    persistOnboardingState,
+  ]);
+
+  const handleCloseTour = useCallback(() => {
+    setTourOpen(false);
+    persistOnboardingState((prev) => ({ ...prev, tourCompleted: true }));
+  }, [persistOnboardingState]);
+
+  const handleCompleteTour = useCallback(() => {
+    setTourOpen(false);
+    persistOnboardingState((prev) => ({ ...prev, tourCompleted: true }));
+    showToast('Recorrido completado. Sigue los primeros pasos en tu Resumen.');
+  }, [persistOnboardingState, showToast]);
+
+  const handleReplayTour = useCallback(() => {
+    setActiveSection('summary');
+    window.setTimeout(() => {
+      setTourOpen(true);
+    }, 80);
+  }, []);
+
+  const handleDismissChecklist = useCallback(() => {
+    persistOnboardingState((prev) => ({ ...prev, checklistDismissed: true }));
+  }, [persistOnboardingState]);
+
+  const handleRestoreChecklist = useCallback(() => {
+    persistOnboardingState((prev) => ({ ...prev, checklistDismissed: false }));
+    setActiveSection('summary');
+    showToast('Lista de primeros pasos visible nuevamente en Resumen.');
+  }, [persistOnboardingState, showToast]);
 
   // Optional once-per-day browser notification if user explicitly opted in
   useEffect(() => {
@@ -1931,6 +2107,10 @@ function WorkspaceApp() {
             onNavigateBudgets={() => setActiveSection('budgets')}
             onNavigateGoals={() => setActiveSection('goals')}
             onNavigateDebts={() => setActiveSection('debts')}
+            onNavigateAnalyst={() => setActiveSection('analyst')}
+            onboardingState={onboardingState}
+            onReplayTour={handleReplayTour}
+            onDismissChecklist={handleDismissChecklist}
             onEditTransaction={handleEditTransaction}
             onSelectCategoryFilter={handleSelectCategoryFromSummary}
             onViewAllTransactions={() => {
@@ -2312,6 +2492,9 @@ function WorkspaceApp() {
             onDeleteRule={handleDeleteAutoRule}
             onPinConfigChange={() => setPinConfigTick((v) => v + 1)}
             onLockNow={() => setPinLocked(true)}
+            onboardingState={onboardingState}
+            onReplayTour={handleReplayTour}
+            onRestoreChecklist={handleRestoreChecklist}
             onShowToast={showToast}
           />
         )}
@@ -2732,6 +2915,13 @@ function WorkspaceApp() {
           />
         )}
       </Suspense>
+
+      <GuidedTourOverlay
+        open={tourOpen && !pinLocked}
+        userName={resolvedDisplayName}
+        onClose={handleCloseTour}
+        onComplete={handleCompleteTour}
+      />
 
       <PinLockOverlay
         open={pinLocked}

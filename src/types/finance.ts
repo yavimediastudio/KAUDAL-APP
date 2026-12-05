@@ -223,6 +223,20 @@ export interface SyncedAlertPreferences {
   alertReceivables: boolean;
 }
 
+export interface SyncedOnboardingState {
+  tourCompleted: boolean;
+  checklistDismissed: boolean;
+  visitedAccounts: boolean;
+  visitedAnalyst: boolean;
+}
+
+export const DEFAULT_ONBOARDING_STATE: SyncedOnboardingState = {
+  tourCompleted: false,
+  checklistDismissed: false,
+  visitedAccounts: false,
+  visitedAnalyst: false,
+};
+
 export interface UserProfile {
   userId: string;
   displayName: string;
@@ -241,6 +255,7 @@ export interface UserProfile {
   taxPrefs?: SyncedTaxPreferences;
   summaryLayout?: SyncedSummaryLayout;
   alertPrefs?: SyncedAlertPreferences;
+  onboarding?: SyncedOnboardingState;
   createdAt?: Date | null;
   updatedAt?: Date | null;
 }
@@ -260,6 +275,7 @@ export interface UserProfilePreferencesInput {
   taxPrefs?: SyncedTaxPreferences;
   summaryLayout?: SyncedSummaryLayout;
   alertPrefs?: SyncedAlertPreferences;
+  onboarding?: SyncedOnboardingState;
 }
 
 export interface AutoCategorizationRule {

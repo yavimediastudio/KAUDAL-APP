@@ -74,6 +74,7 @@ import {
   type SummaryBlockId,
   type SyncedAlertLeadDays,
   type SyncedAlertPreferences,
+  type SyncedOnboardingState,
   type SyncedSummaryLayout,
   type SyncedTaxPreferences,
   type TaxpayerProfileType,
@@ -479,6 +480,19 @@ export function sanitizeSyncedAlertPrefs(
   };
 }
 
+export function sanitizeSyncedOnboardingState(
+  raw: unknown,
+): SyncedOnboardingState | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const obj = raw as Record<string, unknown>;
+  return {
+    tourCompleted: Boolean(obj.tourCompleted),
+    checklistDismissed: Boolean(obj.checklistDismissed),
+    visitedAccounts: Boolean(obj.visitedAccounts),
+    visitedAnalyst: Boolean(obj.visitedAnalyst),
+  };
+}
+
 export function subscribeToUserProfile(
   userId: string,
   onData: (profile: UserProfile | null) => void,
@@ -536,6 +550,7 @@ export function subscribeToUserProfile(
       const taxPrefs = sanitizeSyncedTaxPrefs(d.taxPrefs);
       const summaryLayout = sanitizeSyncedSummaryLayout(d.summaryLayout);
       const alertPrefs = sanitizeSyncedAlertPrefs(d.alertPrefs);
+      const onboarding = sanitizeSyncedOnboardingState(d.onboarding);
 
       onData({
         userId: String(d.userId),
@@ -559,6 +574,7 @@ export function subscribeToUserProfile(
         ...(taxPrefs ? { taxPrefs } : {}),
         ...(summaryLayout ? { summaryLayout } : {}),
         ...(alertPrefs ? { alertPrefs } : {}),
+        ...(onboarding ? { onboarding } : {}),
         createdAt: toDate(d.createdAt),
         updatedAt: toDate(d.updatedAt),
       });
@@ -700,6 +716,13 @@ export async function updateUserProfilePreferences(
     const cleanAlerts = sanitizeSyncedAlertPrefs(input.alertPrefs);
     if (cleanAlerts) {
       payload.alertPrefs = cleanAlerts;
+    }
+  }
+
+  if (input.onboarding !== undefined) {
+    const cleanOnboarding = sanitizeSyncedOnboardingState(input.onboarding);
+    if (cleanOnboarding) {
+      payload.onboarding = cleanOnboarding;
     }
   }
 

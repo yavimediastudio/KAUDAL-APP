@@ -32,6 +32,7 @@ import {
   type RecurringExpense,
   type SavingsGoal,
   type SummaryBlockId,
+  type SyncedOnboardingState,
   type SyncedSummaryLayout,
   type Transaction,
 } from '../types/finance';
@@ -68,6 +69,7 @@ import {
   type HealthActionTarget,
 } from '../utils/financialHealth';
 import { FinancialHealthCard } from './FinancialHealthCard';
+import { OnboardingChecklistCard } from './OnboardingChecklistCard';
 import { PeriodNavigator } from './PeriodNavigator';
 
 interface SummaryLayoutItem {
@@ -198,6 +200,10 @@ interface SummaryViewProps {
   onNavigateBudgets: () => void;
   onNavigateGoals: () => void;
   onNavigateDebts?: () => void;
+  onNavigateAnalyst?: () => void;
+  onboardingState?: SyncedOnboardingState;
+  onReplayTour?: () => void;
+  onDismissChecklist?: () => void;
   onEditTransaction: (tx: Transaction) => void;
   onSelectCategoryFilter: (categoryId: string, type: FlowType) => void;
   onViewAllTransactions: () => void;
@@ -240,6 +246,10 @@ export function SummaryView({
   onNavigateBudgets,
   onNavigateGoals,
   onNavigateDebts,
+  onNavigateAnalyst,
+  onboardingState,
+  onReplayTour,
+  onDismissChecklist,
   onEditTransaction,
   onSelectCategoryFilter,
   onViewAllTransactions,
@@ -755,6 +765,29 @@ export function SummaryView({
           </button>
         </div>
       </div>
+
+      {/* Onboarding Starter Checklist (shown until completed or dismissed) */}
+      {!loading &&
+        onboardingState &&
+        !onboardingState.checklistDismissed &&
+        (onboardingState.tourCompleted ||
+          (accounts.length === 0 && transactions.length === 0)) &&
+        onReplayTour &&
+        onDismissChecklist &&
+        onNavigateAnalyst && (
+          <OnboardingChecklistCard
+            accountsCount={accounts.length}
+            transactionsCount={transactions.length}
+            visitedAccounts={onboardingState.visitedAccounts}
+            visitedAnalyst={onboardingState.visitedAnalyst}
+            onAddAccount={onOpenNewAccount}
+            onAddTransaction={onOpenNewTransaction}
+            onOpenAccounts={onNavigateAccounts}
+            onOpenAnalyst={onNavigateAnalyst}
+            onReplayTour={onReplayTour}
+            onDismiss={onDismissChecklist}
+          />
+        )}
 
       {/* Summary Layout & Density Customizer Panel */}
       {customizeOpen && (

@@ -89,6 +89,10 @@
           "type": "object",
           "description": "Preferencias de alertas inteligentes (días de anticipación y categorías activas)."
         },
+        "onboarding": {
+          "type": "object",
+          "description": "Estado sincronizado del tutorial guiado y checklist inicial del usuario (tourCompleted, checklistDismissed, visitedAccounts, visitedAnalyst)."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",

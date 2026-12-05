@@ -1,7 +1,12 @@
 import { RefreshCw, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
-  CRYPTO_PRESETS,
+  ETF_BROKERS,
+  ETF_CATALOG_MAP,
+  type CryptoCatalogItem,
+  type EtfCatalogItem,
+} from '../data/assetCatalog';
+import {
   CRYPTO_PRESET_MAP,
   fetchSingleBinanceTicker,
   type BinancePriceMap,
@@ -41,6 +46,7 @@ import {
   calculateEstimatedDailyInterest,
   calculateEstimatedMonthlyInterest,
 } from '../utils/interestAccrual';
+import { AssetCatalogPicker } from './AssetCatalogPicker';
 import {
   AccountBrandGrid,
   AccountColorPicker,
@@ -94,10 +100,11 @@ export function AccountDrawer({
   const [yieldEarnedInput, setYieldEarnedInput] = useState('');
   const [notes, setNotes] = useState('');
 
-  // Crypto live tracking fields
+  // Crypto live tracking fields & ETF catalog selection
   const [cryptoMode, setCryptoMode] = useState<'live' | 'manual'>('live');
   const [cryptoSymbol, setCryptoSymbol] = useState('BTC');
   const [cryptoQtyInput, setCryptoQtyInput] = useState('');
+  const [selectedEtfTicker, setSelectedEtfTicker] = useState('');
   const [previewTicker, setPreviewTicker] = useState<BinanceTicker | null>(null);
   const [tickerLoading, setTickerLoading] = useState(false);
   const [tickerError, setTickerError] = useState<string | null>(null);
@@ -140,6 +147,15 @@ export function AccountDrawer({
           ? formatCryptoQuantityInput(editingAccount.cryptoQuantity)
           : '',
       );
+      if (editingAccount.kind === 'etf') {
+        const parenMatch = editingAccount.name.match(/\(([A-Z0-9.\-]{2,12})\)/i);
+        const matchedTicker = parenMatch?.[1]?.toUpperCase() ?? '';
+        setSelectedEtfTicker(
+          matchedTicker && ETF_CATALOG_MAP[matchedTicker] ? matchedTicker : '',
+        );
+      } else {
+        setSelectedEtfTicker('');
+      }
 
       setBalanceInput(
         editingAccount.currency === 'USD'
@@ -232,6 +248,7 @@ export function AccountDrawer({
       setCryptoMode('live');
       setCryptoSymbol(initialSym);
       setCryptoQtyInput('');
+      setSelectedEtfTicker('');
       setPreviewTicker(null);
       setBalanceInput('');
       setCreditLimitInput('');
@@ -315,6 +332,7 @@ export function AccountDrawer({
   const kindMeta = ACCOUNT_KIND_MAP[kind];
   const isCard = kind === 'credit_card';
   const isLoan = kind === 'loan';
+  const isEtf = kind === 'etf';
   const isCrypto = kind === 'crypto';
   const isLiveCryptoMode = isCrypto && cryptoMode === 'live';
   const isLiability = isLiabilityKind(kind);
@@ -393,24 +411,112 @@ export function AccountDrawer({
     }
   };
 
-  const handleSelectCryptoPreset = (symbol: string) => {
-    const prevPreset = CRYPTO_PRESET_MAP[cleanCryptoSymbol];
-    const nextPreset = CRYPTO_PRESET_MAP[symbol];
-    setCryptoSymbol(symbol);
-    setCryptoMode('live');
-    setCurrency('USD');
+  const formatCatalogAccountName = (label: string, ticker: string): string => {
+    const suffix = ` (${ticker})`;
+    const maxLen = SCHEMA_LIMITS.ACCOUNT_NAME_MAX;
+    if (label.length + suffix.length <= maxLen) {
+      return `${label}${suffix}`;
+    }
+    return `${label.slice(0, Math.max(1, maxLen - suffix.length - 1)).trim()}…${suffix}`;
+  };
 
-    if (
-      nextPreset &&
-      (!name.trim() ||
-        (prevPreset && name === `${prevPreset.name} (${prevPreset.symbol})`))
-    ) {
-      setName(`${nextPreset.name} (${nextPreset.symbol})`);
+  const handleSelectCryptoItem = (item: CryptoCatalogItem) => {
+    const prevPreset = CRYPTO_PRESET_MAP[cleanCryptoSymbol];
+    const prevFormatted = prevPreset
+      ? formatCatalogAccountName(prevPreset.name, prevPreset.symbol)
+      : '';
+    setCryptoSymbol(item.symbol);
+    if (cryptoMode === 'live') {
+      setCurrency('USD');
     }
 
-    if (!manualAppearance && nextPreset) {
+    if (
+      !name.trim() ||
+      name === cleanCryptoSymbol ||
+      (prevPreset &&
+        (name === `${prevPreset.name} (${prevPreset.symbol})` ||
+          name === prevFormatted))
+    ) {
+      setName(formatCatalogAccountName(item.name, item.symbol));
+    }
+
+    if (!manualAppearance) {
       setBrandKey('binance');
-      setColorHex(nextPreset.colorHex);
+      setColorHex(item.colorHex);
+    }
+  };
+
+  const handleSelectCustomCryptoSymbol = (symbol: string) => {
+    const clean = symbol.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!clean) return;
+    const prevPreset = CRYPTO_PRESET_MAP[cleanCryptoSymbol];
+    setCryptoSymbol(clean);
+    if (cryptoMode === 'live') {
+      setCurrency('USD');
+    }
+    if (
+      !name.trim() ||
+      name === cleanCryptoSymbol ||
+      (prevPreset && name === `${prevPreset.name} (${prevPreset.symbol})`)
+    ) {
+      setName(clean);
+    }
+  };
+
+  const handleSelectEtfItem = (item: EtfCatalogItem) => {
+    const prevEtf = selectedEtfTicker
+      ? ETF_CATALOG_MAP[selectedEtfTicker]
+      : undefined;
+    const prevFormatted = prevEtf
+      ? formatCatalogAccountName(prevEtf.name, prevEtf.ticker)
+      : '';
+    const prevAutoNote = prevEtf
+      ? `Ticker: ${prevEtf.ticker} · ${prevEtf.issuer}${prevEtf.accumulating ? ' · Acumulativo' : ''}`
+      : '';
+
+    setSelectedEtfTicker(item.ticker);
+
+    if (
+      !name.trim() ||
+      name === selectedEtfTicker ||
+      (prevEtf && (name === prevFormatted || name === `${prevEtf.name} (${prevEtf.ticker})`))
+    ) {
+      setName(formatCatalogAccountName(item.name, item.ticker));
+    }
+
+    if (!editingAccount || !balanceInput.trim()) {
+      setCurrency(item.defaultCurrency);
+    }
+
+    if (!manualAppearance) {
+      setColorHex(item.colorHex);
+    }
+
+    if (!notes.trim() || (prevAutoNote && notes.trim() === prevAutoNote)) {
+      setNotes(
+        `Ticker: ${item.ticker} · ${item.issuer}${item.accumulating ? ' · Acumulativo' : ''}`.slice(
+          0,
+          SCHEMA_LIMITS.ACCOUNT_NOTES_MAX,
+        ),
+      );
+    }
+  };
+
+  const handleSelectCustomEtfTicker = (ticker: string) => {
+    const clean = ticker.trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
+    if (!clean) return;
+    const prevEtf = selectedEtfTicker
+      ? ETF_CATALOG_MAP[selectedEtfTicker]
+      : undefined;
+    const prevFormatted = prevEtf
+      ? formatCatalogAccountName(prevEtf.name, prevEtf.ticker)
+      : '';
+    setSelectedEtfTicker(clean);
+    if (!name.trim() || name === selectedEtfTicker || (prevEtf && name === prevFormatted)) {
+      setName(`ETF ${clean}`);
+    }
+    if (!notes.trim()) {
+      setNotes(`Ticker: ${clean}`);
     }
   };
 
@@ -808,42 +914,17 @@ export function AccountDrawer({
                 </div>
               </div>
 
+              {/* Searchable Extensive Crypto Catalog (110+ Binance assets) */}
+              <AssetCatalogPicker
+                mode="crypto"
+                selectedSymbol={cleanCryptoSymbol}
+                binancePrices={binancePrices}
+                onSelectCrypto={handleSelectCryptoItem}
+                onSelectCustomSymbol={handleSelectCustomCryptoSymbol}
+              />
+
               {isLiveCryptoMode && (
                 <>
-                  {/* Quick Crypto Symbol Presets */}
-                  <div className="grid grid-cols-4 gap-1.5">
-                    {CRYPTO_PRESETS.map((preset) => {
-                      const active = cleanCryptoSymbol === preset.symbol;
-                      return (
-                        <button
-                          key={preset.symbol}
-                          type="button"
-                          onClick={() => handleSelectCryptoPreset(preset.symbol)}
-                          className={`px-2.5 py-2 rounded-lg border text-left transition-colors cursor-pointer flex items-center gap-2 min-w-0 ${
-                            active
-                              ? 'border-[#1B4D3E] bg-white'
-                              : 'border-[#E5DFD5] bg-white/70 hover:bg-white'
-                          }`}
-                        >
-                          <span
-                            className="w-2.5 h-2.5 rounded-sm shrink-0"
-                            style={{ backgroundColor: preset.colorHex }}
-                            aria-hidden="true"
-                          />
-                          <span
-                            className={`text-xs num-tabular truncate ${
-                              active
-                                ? 'font-semibold text-[#1B4D3E]'
-                                : 'font-medium text-[#1C1917]'
-                            }`}
-                          >
-                            {preset.symbol}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
                   {/* Custom Symbol & Quantity Inputs */}
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
                     <div className="sm:col-span-5">
@@ -955,6 +1036,53 @@ export function AccountDrawer({
                   </div>
                 </>
               )}
+            </div>
+          )}
+
+          {/* Dedicated Extensive ETF Catalog Picker & Broker Shortcuts */}
+          {isEtf && (
+            <div className="p-4 rounded-lg bg-[#FAF8F5] border border-[#E5DFD5] space-y-4">
+              <div>
+                <p className="text-xs font-semibold text-[#1C1917]">
+                  Catálogo de ETFs (EE. UU., UCITS, Colombia y sectoriales)
+                </p>
+                <p className="text-[11px] text-[#6B645C] mt-0.5">
+                  Busca por ticker, índice o tema para completar nombre, moneda y ticker automáticamente.
+                </p>
+              </div>
+
+              <AssetCatalogPicker
+                mode="etf"
+                selectedTicker={selectedEtfTicker}
+                onSelectEtf={handleSelectEtfItem}
+                onSelectCustomTicker={handleSelectCustomEtfTicker}
+              />
+
+              <div className="pt-2 border-t border-[#E5DFD5] space-y-1.5">
+                <p className="text-[11px] font-medium text-[#6B645C]">
+                  Broker o plataforma frecuente
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {ETF_BROKERS.map((broker) => {
+                    const active =
+                      institution.trim().toLowerCase() === broker.toLowerCase();
+                    return (
+                      <button
+                        key={broker}
+                        type="button"
+                        onClick={() => handleInstitutionChange(broker)}
+                        className={`px-2.5 py-1 text-[11px] font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap ${
+                          active
+                            ? 'bg-white text-[#3F4A73] border-[#3F4A73]'
+                            : 'bg-white/75 text-[#6B645C] border-[#E5DFD5] hover:bg-white hover:text-[#1C1917]'
+                        }`}
+                      >
+                        {broker}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
           )}
 

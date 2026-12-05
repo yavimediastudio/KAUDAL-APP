@@ -1,3 +1,5 @@
+import { CRYPTO_CATALOG } from '../data/assetCatalog';
+
 export interface BinanceTicker {
   symbol: string;
   priceUSD: number;
@@ -15,6 +17,10 @@ export const STABLECOIN_SYMBOLS = new Set([
   'DAI',
   'TUSD',
   'USDP',
+  'USDE',
+  'RLUSD',
+  'USD1',
+  'EURI',
 ]);
 
 export interface CryptoPresetMeta {
@@ -25,27 +31,22 @@ export interface CryptoPresetMeta {
 
 export const FEATURED_CRYPTO_SYMBOLS = ['PEPE', 'NEAR'] as const;
 
-export const CRYPTO_PRESETS: CryptoPresetMeta[] = [
-  { symbol: 'PEPE', name: 'Pepe', colorHex: '#4C9A2A' },
-  { symbol: 'NEAR', name: 'NEAR Protocol', colorHex: '#00C08B' },
-  { symbol: 'BTC', name: 'Bitcoin', colorHex: '#F7931A' },
-  { symbol: 'ETH', name: 'Ethereum', colorHex: '#627EEA' },
-  { symbol: 'SOL', name: 'Solana', colorHex: '#14B8A6' },
-  { symbol: 'USDT', name: 'Tether USD', colorHex: '#26A17B' },
-  { symbol: 'BNB', name: 'BNB', colorHex: '#F0B90B' },
-  { symbol: 'USDC', name: 'USD Coin', colorHex: '#2775CA' },
-  { symbol: 'XRP', name: 'XRP', colorHex: '#23292F' },
-  { symbol: 'ADA', name: 'Cardano', colorHex: '#0033AD' },
-  { symbol: 'DOGE', name: 'Dogecoin', colorHex: '#C2A633' },
-  { symbol: 'AVAX', name: 'Avalanche', colorHex: '#E84142' },
-  { symbol: 'LINK', name: 'Chainlink', colorHex: '#2A5ADA' },
-  { symbol: 'SUI', name: 'Sui', colorHex: '#3B82F6' },
-];
+export const CRYPTO_PRESETS: CryptoPresetMeta[] = CRYPTO_CATALOG.filter(
+  (item) => item.popular,
+).map((item) => ({
+  symbol: item.symbol,
+  name: item.name,
+  colorHex: item.colorHex,
+}));
 
 export const CRYPTO_PRESET_MAP: Record<string, CryptoPresetMeta> =
-  CRYPTO_PRESETS.reduce(
+  CRYPTO_CATALOG.reduce(
     (acc, item) => {
-      acc[item.symbol] = item;
+      acc[item.symbol] = {
+        symbol: item.symbol,
+        name: item.name,
+        colorHex: item.colorHex,
+      };
       return acc;
     },
     {} as Record<string, CryptoPresetMeta>,
@@ -108,43 +109,62 @@ export async function fetchBinanceTickersSnapshot(
         const res = await fetch(
           `https://data-api.binance.vision/api/v3/ticker/24hr?symbol=${encodeURIComponent(`${sym}USDT`)}`,
         );
-        if (!res.ok) {
-          if (STABLECOIN_SYMBOLS.has(sym)) {
+        if (res.ok) {
+          const raw = (await res.json()) as Record<string, unknown>;
+          const priceUSD = Number(raw.lastPrice);
+          const change24hPct = Number(raw.priceChangePercent);
+          if (Number.isFinite(priceUSD) && priceUSD > 0) {
             tickers[sym] = {
               symbol: sym,
-              priceUSD: 1,
-              change24hPct: 0,
+              priceUSD,
+              change24hPct: Number.isFinite(change24hPct) ? change24hPct : 0,
               updatedAt: now,
             };
-          } else {
-            missing.push(sym);
+            return;
           }
-          return;
-        }
-        const raw = (await res.json()) as Record<string, unknown>;
-        const priceUSD = Number(raw.lastPrice);
-        const change24hPct = Number(raw.priceChangePercent);
-        if (Number.isFinite(priceUSD) && priceUSD > 0) {
-          tickers[sym] = {
-            symbol: sym,
-            priceUSD,
-            change24hPct: Number.isFinite(change24hPct) ? change24hPct : 0,
-            updatedAt: now,
-          };
-        } else {
-          missing.push(sym);
         }
       } catch {
-        if (STABLECOIN_SYMBOLS.has(sym)) {
-          tickers[sym] = {
-            symbol: sym,
-            priceUSD: 1,
-            change24hPct: 0,
-            updatedAt: now,
+        // Fall through to secondary market / stablecoin fallback
+      }
+
+      try {
+        const okxRes = await fetch(
+          `https://www.okx.com/api/v5/market/ticker?instId=${encodeURIComponent(`${sym}-USDT`)}`,
+        );
+        if (okxRes.ok) {
+          const okxJson = (await okxRes.json()) as {
+            data?: Array<{ last?: string; open24h?: string }>;
           };
-        } else {
-          missing.push(sym);
+          const row = okxJson.data?.[0];
+          const priceUSD = Number(row?.last);
+          if (Number.isFinite(priceUSD) && priceUSD > 0) {
+            const open24h = Number(row?.open24h);
+            const change24hPct =
+              Number.isFinite(open24h) && open24h > 0
+                ? ((priceUSD - open24h) / open24h) * 100
+                : 0;
+            tickers[sym] = {
+              symbol: sym,
+              priceUSD,
+              change24hPct,
+              updatedAt: now,
+            };
+            return;
+          }
         }
+      } catch {
+        // Ignore secondary market failure
+      }
+
+      if (STABLECOIN_SYMBOLS.has(sym)) {
+        tickers[sym] = {
+          symbol: sym,
+          priceUSD: 1,
+          change24hPct: 0,
+          updatedAt: now,
+        };
+      } else {
+        missing.push(sym);
       }
     }),
   );

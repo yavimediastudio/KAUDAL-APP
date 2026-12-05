@@ -1,5 +1,6 @@
 import {
   Check,
+  Compass,
   KeyRound,
   Lock,
   Monitor,
@@ -28,6 +29,7 @@ import {
   type FinancialAccount,
   type FlowType,
   type SecondaryCurrency,
+  type SyncedOnboardingState,
   type ThemeMode,
   type UiDensity,
   type UserProfile,
@@ -95,6 +97,9 @@ interface ProfileViewProps {
   onDeleteRule: (ruleId: string) => Promise<void>;
   onPinConfigChange: () => void;
   onLockNow: () => void;
+  onboardingState?: SyncedOnboardingState;
+  onReplayTour?: () => void;
+  onRestoreChecklist?: () => void;
   onShowToast: (text: string, tone?: 'neutral' | 'error') => void;
 }
 
@@ -113,6 +118,9 @@ export function ProfileView({
   onDeleteRule,
   onPinConfigChange,
   onLockNow,
+  onboardingState,
+  onReplayTour,
+  onRestoreChecklist,
   onShowToast,
 }: ProfileViewProps) {
   const {
@@ -823,6 +831,53 @@ export function ProfileView({
             </div>
           </div>
         </form>
+      )}
+
+      {activeTab === 'profile' && onReplayTour && (
+        <section
+          aria-label="Guía de inicio y tutorial interactivo"
+          className="surface-card rounded-xl p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <h2 className="text-base font-semibold text-[#1C1917]">
+                Guía de inicio y tutorial
+              </h2>
+              <span className="text-xs text-[#6B645C]">
+                {onboardingState?.tourCompleted
+                  ? 'Recorrido completado'
+                  : 'Recorrido pendiente'}
+                {' · '}
+                {onboardingState?.checklistDismissed
+                  ? 'Checklist oculto'
+                  : 'Checklist visible en Resumen'}
+              </span>
+            </div>
+            <p className="text-xs text-[#6B645C] leading-relaxed">
+              Repite el recorrido interactivo por Resumen, Cuentas, Movimientos y Analista IA cuando quieras refrescar el flujo de Kaudal.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {onboardingState?.checklistDismissed && onRestoreChecklist && (
+              <button
+                type="button"
+                onClick={onRestoreChecklist}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-[#1C1917] bg-white hover:bg-[#F3EFE8] border border-[#E5DFD5] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>Mostrar checklist en Resumen</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onReplayTour}
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-white bg-[#1B4D3E] hover:bg-[#143D31] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Compass className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>Iniciar tour guiado</span>
+            </button>
+          </div>
+        </section>
       )}
 
       {/* TAB 2: Apariencia */}

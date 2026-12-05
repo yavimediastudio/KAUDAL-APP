@@ -109,8 +109,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } else if (code === 'auth/popup-blocked') {
         setAuthError('Tu navegador bloqueó la ventana emergente. Permite ventanas emergentes para continuar.');
       } else if (code === 'auth/unauthorized-domain') {
+        const currentHost =
+          typeof window !== 'undefined' && window.location.hostname
+            ? window.location.hostname
+            : '';
         setAuthError(
-          'Este dominio aún no está autorizado en Firebase Authentication. Agrégalo en Firebase Console → Authentication → Settings → Authorized domains.',
+          currentHost
+            ? `El dominio "${currentHost}" aún no está autorizado en Firebase Authentication. Agrégalo en Firebase Console → Authentication → Settings → Authorized domains.`
+            : 'Este dominio aún no está autorizado en Firebase Authentication. Agrégalo en Firebase Console → Authentication → Settings → Authorized domains.',
         );
       } else {
         setAuthError('No pudimos iniciar sesión con Google. Intenta nuevamente.');

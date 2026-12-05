@@ -413,6 +413,15 @@ export function AppShell({
                 <button
                   key={item.id}
                   type="button"
+                  data-tour-target={
+                    item.id === 'summary'
+                      ? 'nav-summary'
+                      : item.id === 'accounts'
+                        ? 'nav-accounts'
+                        : item.id === 'analyst'
+                          ? 'nav-analyst'
+                          : undefined
+                  }
                   onClick={() => handleNavClick(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
@@ -762,6 +771,7 @@ export function AppShell({
             {/* Desktop Primary CTA (on mobile, central '+' in bottom bar is the primary CTA) */}
             <button
               type="button"
+              data-tour-target="quick-add-tx"
               onClick={onOpenNewTransaction}
               className="hidden lg:inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-[#1B4D3E] hover:bg-[#143D31] rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
@@ -821,6 +831,7 @@ export function AppShell({
           {/* Tab 1: Resumen */}
           <button
             type="button"
+            data-tour-target="mobile-nav-summary"
             onClick={() => handleNavClick('summary')}
             aria-current={activeSection === 'summary' ? 'page' : undefined}
             className={`flex flex-col items-center justify-center gap-1 min-h-[44px] text-[11px] font-medium transition-colors cursor-pointer ${
@@ -836,6 +847,7 @@ export function AppShell({
           {/* Tab 2: Cuentas */}
           <button
             type="button"
+            data-tour-target="mobile-nav-accounts"
             onClick={() => handleNavClick('accounts')}
             aria-current={activeSection === 'accounts' ? 'page' : undefined}
             className={`flex flex-col items-center justify-center gap-1 min-h-[44px] text-[11px] font-medium transition-colors cursor-pointer ${
@@ -852,6 +864,7 @@ export function AppShell({
           <div className="flex items-center justify-center">
             <button
               type="button"
+              data-tour-target="mobile-quick-add-tx"
               onClick={() => {
                 setMoreSheetOpen(false);
                 onOpenNewTransaction();
@@ -886,6 +899,7 @@ export function AppShell({
           {/* Tab 5: Más (Bottom Sheet) */}
           <button
             type="button"
+            data-tour-target="mobile-nav-more"
             onClick={() => setMoreSheetOpen((prev) => !prev)}
             aria-expanded={moreSheetOpen}
             className={`flex flex-col items-center justify-center gap-1 min-h-[44px] text-[11px] font-medium transition-colors cursor-pointer ${
