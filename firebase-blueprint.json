@@ -1,0 +1,1347 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado de configuración del usuario autenticado para sus finanzas personales.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID de Firebase Auth del propietario."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nombre visible del usuario."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["COP"],
+          "description": "Código de moneda principal."
+        },
+        "seededCategories": {
+          "type": "boolean",
+          "description": "Indica si ya se sembraron las categorías iniciales."
+        },
+        "usdToCopRate": {
+          "type": "integer",
+          "description": "Tasa de conversión personal de 1 USD a COP para consolidar productos en dólares (Binance)."
+        },
+        "eurToCopRate": {
+          "type": "integer",
+          "description": "Tasa de referencia personal de 1 EUR a COP."
+        },
+        "secondaryCurrency": {
+          "type": "string",
+          "enum": ["USD", "EUR"],
+          "description": "Moneda secundaria de referencia mostrada en el perfil y vistas auxiliares."
+        },
+        "cycleStartDay": {
+          "type": "integer",
+          "description": "Día del mes (1 a 28) en que inicia el ciclo salarial o mensual personal."
+        },
+        "weekStartsOn": {
+          "type": "string",
+          "enum": ["monday", "sunday"],
+          "description": "Día de inicio de semana preferido."
+        },
+        "avatarEmoji": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8,
+          "description": "Emoji opcional de avatar del perfil."
+        },
+        "avatarColorHex": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Color hexadecimal personalizado del avatar de iniciales."
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["light", "dark", "system"],
+          "description": "Preferencia de tema visual (claro, oscuro o sistema)."
+        },
+        "accentTheme": {
+          "type": "string",
+          "enum": ["forest", "slate", "terracotta", "indigo"],
+          "description": "Paleta de color de acento elegida por el usuario."
+        },
+        "density": {
+          "type": "string",
+          "enum": ["comfortable", "compact"],
+          "description": "Densidad de interfaz preferida."
+        },
+        "taxPrefs": {
+          "type": "object",
+          "description": "Preferencias fiscales de Colombia (últimos 2 dígitos cédula/NIT, tipo de contribuyente, cuenta exenta 4x1000 y checklist DIAN completado)."
+        },
+        "summaryLayout": {
+          "type": "object",
+          "description": "Orden y visibilidad de bloques del panel Resumen sincronizados entre dispositivos."
+        },
+        "alertPrefs": {
+          "type": "object",
+          "description": "Preferencias de alertas inteligentes (días de anticipación y categorías activas)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "currency",
+        "seededCategories",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FinancialAccount": {
+      "title": "FinancialAccount",
+      "description": "Producto financiero del usuario: cuenta de ahorros, cajita/inversión, Binance/cripto, tarjeta de crédito, préstamo o efectivo.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario del producto."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nombre personalizado de la cuenta o producto."
+        },
+        "institution": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Banco, plataforma o entidad (ej. Nu, Bancolombia, Binance)."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "savings",
+            "savings_box",
+            "etf",
+            "crypto",
+            "credit_card",
+            "loan",
+            "cash"
+          ],
+          "description": "Tipo de producto financiero."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["COP", "USD"],
+          "description": "Moneda nativa del producto."
+        },
+        "consolidationGroup": {
+          "type": "string",
+          "enum": ["", "savings", "liquidity", "investment", "crypto"],
+          "description": "Clasificación en el consolidado de activos: ahorro, liquidez (gastos personales y disponible), inversión (ETFs, acciones y fondos) o Binance/cripto."
+        },
+        "balance": {
+          "type": "number",
+          "description": "Saldo disponible (activos) o saldo usado/pendiente (tarjetas y préstamos)."
+        },
+        "creditLimit": {
+          "type": "number",
+          "description": "Cupo total en tarjetas de crédito o monto inicial en préstamos (0 si no aplica)."
+        },
+        "annualRate": {
+          "type": "number",
+          "description": "Tasa efectiva anual (% E.A.) opcional para cajitas, ahorros o préstamos."
+        },
+        "purchaseRate": {
+          "type": "number",
+          "description": "Tasa de interés efectiva anual (% E.A.) para compras en tarjetas de crédito."
+        },
+        "cashAdvanceRate": {
+          "type": "number",
+          "description": "Tasa de interés efectiva anual (% E.A.) para avances en efectivo en tarjetas de crédito."
+        },
+        "latePaymentRate": {
+          "type": "number",
+          "description": "Tasa de interés efectiva anual (% E.A.) por mora en tarjetas de crédito."
+        },
+        "managementFee": {
+          "type": "number",
+          "description": "Cuota de manejo mensual en COP para tarjetas de crédito (0 si es sin cuota)."
+        },
+        "statementDay": {
+          "type": "integer",
+          "description": "Día del mes de corte del extracto de tarjeta de crédito (1-31, o 0 si no está configurado)."
+        },
+        "paymentDueDay": {
+          "type": "integer",
+          "description": "Día límite del mes para pagar la tarjeta de crédito sin intereses de mora (1-31, o 0 si no está configurado)."
+        },
+        "yieldEarned": {
+          "type": "number",
+          "description": "Rendimiento acumulado generado hasta la fecha por este producto en su moneda nativa (COP o USD)."
+        },
+        "lastInterestDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$",
+          "description": "Última fecha (YYYY-MM-DD) en la que se abonaron intereses automáticos según la tasa % E.A."
+        },
+        "cryptoSymbol": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 12,
+          "pattern": "^(|[A-Z0-9]{2,12})$",
+          "description": "Símbolo oficial en Binance de la criptomoneda poseída (ej. BTC, ETH, SOL, USDT)."
+        },
+        "cryptoQuantity": {
+          "type": "number",
+          "description": "Cantidad exacta de unidades poseídas de la criptomoneda (hasta 8 decimales)."
+        },
+        "brandKey": {
+          "type": "string",
+          "enum": [
+            "nu",
+            "bancolombia",
+            "nequi",
+            "davivienda",
+            "daviplata",
+            "binance",
+            "lulo",
+            "rappipay",
+            "bogota",
+            "bbva",
+            "colpatria",
+            "falabella",
+            "uala",
+            "bold",
+            "pibank",
+            "efectivo",
+            "custom"
+          ],
+          "description": "Identificador visual del logo de la entidad financiera o personalizada."
+        },
+        "colorHex": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Color hexadecimal personalizado (#RRGGBB) para identificar visualmente el producto."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Posición personalizada (0 a 10000) definida al arrastrar y reordenar cuentas."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Notas adicionales del producto financiero."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "institution",
+        "kind",
+        "currency",
+        "balance",
+        "creditLimit",
+        "annualRate",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Categoría personalizada de ingreso o gasto perteneciente a un usuario.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario de la categoría."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Nombre visible de la categoría."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["income", "expense"],
+          "description": "Tipo financiero de la categoría."
+        },
+        "colorToken": {
+          "type": "string",
+          "enum": [
+            "forest",
+            "sage",
+            "amber",
+            "ochre",
+            "crimson",
+            "slate",
+            "indigo",
+            "stone"
+          ],
+          "description": "Identificador de tono editorial asignado a la categoría."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "type",
+        "colorToken",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Movimiento financiero individual (ingreso, gasto o transferencia entre cuentas) en pesos colombianos con vínculo a una o dos cuentas.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario del movimiento."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["income", "expense", "transfer"],
+          "description": "Tipo de movimiento financiero (ingreso, gasto o entre cuentas)."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Monto positivo entero en pesos colombianos (COP)."
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "Identificador de la categoría asociada (vacío para transferencias entre cuentas)."
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Nombre desnormalizado de la categoría o etiqueta 'Entre cuentas'."
+        },
+        "accountId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "Identificador del producto financiero afectado (o cuenta de origen en transferencias)."
+        },
+        "accountName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Nombre desnormalizado de la cuenta afectada o de origen."
+        },
+        "toAccountId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "Identificador de la cuenta de destino en movimientos entre cuentas (vacío en ingresos y gastos)."
+        },
+        "toAccountName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Nombre desnormalizado de la cuenta de destino en movimientos entre cuentas."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Concepto o detalle principal del movimiento."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Fecha del movimiento en formato ISO YYYY-MM-DD."
+        },
+        "monthKey": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^\\d{4}-\\d{2}$",
+          "description": "Clave mensual YYYY-MM derivada de la fecha."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 280,
+          "description": "Nota opcional adicional del usuario."
+        },
+        "tags": {
+          "type": "array",
+          "description": "Lista acotada (máximo 6) de etiquetas o proyectos (#Viaje, #Impuestos, #Trabajo) asociados al movimiento."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "type",
+        "amount",
+        "categoryId",
+        "categoryName",
+        "description",
+        "date",
+        "monthKey",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Debt": {
+      "title": "Debt",
+      "description": "Obligación financiera o deuda personal que debe el usuario en pesos colombianos.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario de la deuda."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nombre o concepto de la deuda."
+        },
+        "creditor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Entidad o persona a quien se debe."
+        },
+        "totalAmount": {
+          "type": "integer",
+          "description": "Monto total original de la deuda en COP."
+        },
+        "paidAmount": {
+          "type": "integer",
+          "description": "Monto acumulado abonado hasta la fecha en COP."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paid"],
+          "description": "Estado actual de la deuda."
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Fecha de inicio de la deuda (YYYY-MM-DD)."
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$",
+          "description": "Fecha límite opcional de pago (YYYY-MM-DD o vacío)."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 280,
+          "description": "Notas adicionales de la deuda."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "creditor",
+        "totalAmount",
+        "paidAmount",
+        "status",
+        "startDate",
+        "dueDate",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DebtPayment": {
+      "title": "DebtPayment",
+      "description": "Abono parcial o pago total aplicado a una deuda específica.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario del abono."
+        },
+        "debtId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID de la deuda padre."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Monto positivo entero del abono en COP."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Fecha en que se realizó el abono (YYYY-MM-DD)."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Nota opcional del abono."
+        },
+        "linkedTransactionId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID opcional del gasto creado en Movimientos."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "debtId",
+        "amount",
+        "date",
+        "notes",
+        "linkedTransactionId",
+        "createdAt"
+      ]
+    },
+    "RecurringExpense": {
+      "title": "RecurringExpense",
+      "description": "Gasto fijo o suscripción recurrente del usuario en pesos colombianos con frecuencia, día de cobro y registro mensual.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario del gasto recurrente."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nombre del gasto fijo o suscripción (ej. Arriendo, Internet, Spotify)."
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Proveedor, comercio o entidad opcional."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Monto entero por ciclo en COP (positivo para precio fijo; opcional estimado >= 0 si variableAmount es true)."
+        },
+        "variableAmount": {
+          "type": "boolean",
+          "description": "Indica si el monto varía cada mes (ej. servicios públicos como luz, agua o gas)."
+        },
+        "section": {
+          "type": "string",
+          "enum": ["personal", "work"],
+          "description": "Sección del gasto recurrente: personal (Personal) o work (Trabajo)."
+        },
+        "frequency": {
+          "type": "string",
+          "enum": ["monthly", "biweekly", "weekly", "quarterly", "yearly"],
+          "description": "Frecuencia de cobro del gasto recurrente."
+        },
+        "billingDay": {
+          "type": "integer",
+          "description": "Día del mes de vencimiento o cobro (1 a 31)."
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador de la categoría de gasto asociada."
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Nombre desnormalizado de la categoría de gasto."
+        },
+        "accountId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "Identificador opcional de la cuenta o tarjeta desde la cual se paga."
+        },
+        "accountName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Nombre desnormalizado de la cuenta o tarjeta asociada."
+        },
+        "autoDebit": {
+          "type": "boolean",
+          "description": "Indica si el cobro se realiza por débito automático."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Indica si el gasto recurrente está activo o pausado."
+        },
+        "lastPaidMonth": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 7,
+          "pattern": "^(|\\d{4}-\\d{2})$",
+          "description": "Último mes YYYY-MM en que se registró el pago (o vacío)."
+        },
+        "lastPaidDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$",
+          "description": "Fecha YYYY-MM-DD del último pago registrado (o vacío)."
+        },
+        "lastPaidAmount": {
+          "type": "integer",
+          "description": "Monto exacto en COP del último pago registrado (útil para gastos de monto variable)."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 280,
+          "description": "Notas o referencia de pago opcional."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "provider",
+        "amount",
+        "frequency",
+        "billingDay",
+        "categoryId",
+        "categoryName",
+        "accountId",
+        "accountName",
+        "autoDebit",
+        "active",
+        "lastPaidMonth",
+        "lastPaidDate",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CategoryBudget": {
+      "title": "CategoryBudget",
+      "description": "Presupuesto mensual por categoría de gasto con tope en COP y umbral de alerta porcentual.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario del presupuesto."
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID de la categoría de gasto presupuestada (coincide con el ID del documento)."
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Nombre desnormalizado de la categoría de gasto."
+        },
+        "monthlyLimit": {
+          "type": "integer",
+          "description": "Tope mensual máximo de gasto en pesos colombianos (COP)."
+        },
+        "alertThresholdPct": {
+          "type": "integer",
+          "description": "Porcentaje (50 a 95) a partir del cual se muestra alerta de cercanía al límite."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200,
+          "description": "Nota o recordatorio opcional sobre este presupuesto."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "categoryId",
+        "categoryName",
+        "monthlyLimit",
+        "alertThresholdPct",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavingsGoal": {
+      "title": "SavingsGoal",
+      "description": "Meta de ahorro personal en COP con seguimiento manual o vinculada al saldo real de una cuenta o cajita.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario de la meta."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Nombre de la meta de ahorro (ej. Fondo de emergencia, Viaje, Cuota inicial)."
+        },
+        "targetAmount": {
+          "type": "integer",
+          "description": "Monto objetivo total a ahorrar en COP."
+        },
+        "currentAmount": {
+          "type": "integer",
+          "description": "Monto ahorrado manualmente en COP (o monto final al marcar como lograda)."
+        },
+        "linkedAccountId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID opcional de una cuenta o cajita cuyo saldo real alimenta el progreso de la meta."
+        },
+        "linkedAccountName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Nombre desnormalizado de la cuenta vinculada."
+        },
+        "monthlyContribution": {
+          "type": "integer",
+          "description": "Aporte mensual planeado en COP para proyectar el tiempo estimado de cumplimiento."
+        },
+        "targetDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$",
+          "description": "Fecha objetivo opcional en formato YYYY-MM-DD."
+        },
+        "colorHex": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "description": "Color hexadecimal editorial asignado a la meta."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed"],
+          "description": "Estado de la meta de ahorro."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 280,
+          "description": "Notas adicionales de la meta."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "targetAmount",
+        "currentAmount",
+        "linkedAccountId",
+        "linkedAccountName",
+        "monthlyContribution",
+        "targetDate",
+        "colorHex",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Receivable": {
+      "title": "Receivable",
+      "description": "Cuenta por cobrar personal (préstamo realizado o gasto compartido) que otra persona debe al usuario en COP.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario del registro."
+        },
+        "personName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nombre de la persona que debe el dinero."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Concepto del préstamo o gasto compartido."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["loan", "shared_expense"],
+          "description": "Naturaleza del cobro: préstamo personal o gasto compartido."
+        },
+        "totalAmount": {
+          "type": "integer",
+          "description": "Monto total por cobrar en COP."
+        },
+        "collectedAmount": {
+          "type": "integer",
+          "description": "Monto ya recuperado/cobrado en COP."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "settled"],
+          "description": "Estado del cobro: pendiente o saldado."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Fecha en que se originó el préstamo o gasto compartido."
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$",
+          "description": "Fecha estimada opcional de pago."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 280,
+          "description": "Notas adicionales del acuerdo o división."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "personName",
+        "title",
+        "kind",
+        "totalAmount",
+        "collectedAmount",
+        "status",
+        "date",
+        "dueDate",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AutoCategorizationRule": {
+      "title": "AutoCategorizationRule",
+      "description": "Regla automática personal para categorizar movimientos por palabra clave en voz, capturas, importación CSV o registro manual.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario de la regla."
+        },
+        "keyword": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50,
+          "description": "Palabra clave o comercio a buscar en la descripción."
+        },
+        "matchType": {
+          "type": "string",
+          "enum": ["contains", "starts_with"],
+          "description": "Tipo de coincidencia sobre la descripción."
+        },
+        "flowType": {
+          "type": "string",
+          "enum": ["income", "expense"],
+          "description": "Tipo de movimiento al que aplica la regla."
+        },
+        "categoryId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID de la categoría asignada automáticamente."
+        },
+        "categoryName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Nombre desnormalizado de la categoría asignada."
+        },
+        "accountId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID opcional de cuenta sugerida automáticamente."
+        },
+        "accountName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Nombre desnormalizado de la cuenta sugerida."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Indica si la regla está activa."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "keyword",
+        "matchType",
+        "flowType",
+        "categoryId",
+        "categoryName",
+        "accountId",
+        "accountName",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BalanceUpdateLog": {
+      "title": "BalanceUpdateLog",
+      "description": "Registro histórico inmutable de cada actualización de saldo (manual o por captura de pantalla) con diferencia en moneda nativa, COP y vínculo opcional al movimiento generado.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario del registro."
+        },
+        "accountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID de la cuenta financiera actualizada."
+        },
+        "accountName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Nombre desnormalizado de la cuenta actualizada."
+        },
+        "institution": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Entidad o banco de la cuenta actualizada."
+        },
+        "accountKind": {
+          "type": "string",
+          "enum": [
+            "savings",
+            "savings_box",
+            "etf",
+            "crypto",
+            "credit_card",
+            "loan",
+            "cash"
+          ],
+          "description": "Tipo de producto financiero."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["COP", "USD"],
+          "description": "Moneda nativa de la cuenta."
+        },
+        "previousBalance": {
+          "type": "number",
+          "description": "Saldo anterior antes de la actualización."
+        },
+        "newBalance": {
+          "type": "number",
+          "description": "Nuevo saldo después de la actualización."
+        },
+        "delta": {
+          "type": "number",
+          "description": "Diferencia (newBalance - previousBalance) en moneda nativa."
+        },
+        "deltaCOP": {
+          "type": "integer",
+          "description": "Diferencia equivalente en pesos colombianos (COP)."
+        },
+        "previousCryptoQuantity": {
+          "type": "number",
+          "description": "Cantidad cripto anterior (0 si no aplica)."
+        },
+        "newCryptoQuantity": {
+          "type": "number",
+          "description": "Cantidad cripto nueva (0 si no aplica)."
+        },
+        "cryptoSymbol": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 12,
+          "pattern": "^(|[A-Z0-9]{2,12})$",
+          "description": "Símbolo cripto si es un activo en Binance en vivo."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["manual", "screenshot", "interest"],
+          "description": "Origen de la actualización: ajuste manual, captura de pantalla o intereses automáticos % E.A."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Fecha YYYY-MM-DD en que se registró la actualización."
+        },
+        "linkedTransactionId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^(|[a-zA-Z0-9_\\-]+)$",
+          "description": "ID del movimiento creado automáticamente por la diferencia (vacío si no generó movimiento)."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Nota opcional o detalle de la actualización de saldo."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "accountId",
+        "accountName",
+        "institution",
+        "accountKind",
+        "currency",
+        "previousBalance",
+        "newBalance",
+        "delta",
+        "deltaCOP",
+        "previousCryptoQuantity",
+        "newCryptoQuantity",
+        "cryptoSymbol",
+        "source",
+        "date",
+        "linkedTransactionId",
+        "notes",
+        "createdAt"
+      ]
+    },
+    "ReceiptCapture": {
+      "title": "ReceiptCapture",
+      "description": "Metadatos persistentes de una foto, factura o captura de pantalla subida por el usuario (el binario de imagen se guarda localmente en IndexedDB, nunca en Firestore).",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del propietario de la captura."
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["movement", "balance_update", "batch", "manual_photo"],
+          "description": "Tipo de captura: comprobante de movimiento, actualización de saldo, lote múltiple o foto archivada."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Título o concepto principal asociado a la captura."
+        },
+        "entity": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Comercio, banco o plataforma detectada en la imagen."
+        },
+        "amountCOP": {
+          "type": "integer",
+          "description": "Monto total o variación absoluta en COP asociada a la captura (0 si es foto informativa)."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Fecha YYYY-MM-DD de la captura o comprobante."
+        },
+        "accountName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60,
+          "description": "Nombre de la cuenta relacionada (si aplica)."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 280,
+          "description": "Resumen o nota breve de la captura."
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Nombre original del archivo de imagen subido."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        }
+      },
+      "required": [
+        "userId",
+        "kind",
+        "title",
+        "entity",
+        "amountCOP",
+        "date",
+        "accountName",
+        "summary",
+        "fileName",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Documento privado del perfil y configuración del usuario."
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": {
+        "$ref": "#/entities/FinancialAccount"
+      },
+      "description": "Subcolección privada de productos financieros del usuario (ahorros, cajitas, Binance, tarjetas, préstamos, efectivo)."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": {
+        "$ref": "#/entities/Category"
+      },
+      "description": "Subcolección privada de categorías de ingresos y gastos del usuario."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": {
+        "$ref": "#/entities/Transaction"
+      },
+      "description": "Subcolección privada de ingresos y gastos registrados por el usuario."
+    },
+    "/users/{userId}/debts/{debtId}": {
+      "schema": {
+        "$ref": "#/entities/Debt"
+      },
+      "description": "Subcolección privada de deudas personales que debe el usuario."
+    },
+    "/users/{userId}/debts/{debtId}/payments/{paymentId}": {
+      "schema": {
+        "$ref": "#/entities/DebtPayment"
+      },
+      "description": "Subcolección privada de abonos parciales aplicados a una deuda."
+    },
+    "/users/{userId}/recurringExpenses/{recurringId}": {
+      "schema": {
+        "$ref": "#/entities/RecurringExpense"
+      },
+      "description": "Subcolección privada de gastos recurrentes y suscripciones fijas del usuario."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": {
+        "$ref": "#/entities/CategoryBudget"
+      },
+      "description": "Subcolección privada de presupuestos mensuales por categoría de gasto."
+    },
+    "/users/{userId}/goals/{goalId}": {
+      "schema": {
+        "$ref": "#/entities/SavingsGoal"
+      },
+      "description": "Subcolección privada de metas de ahorro del usuario."
+    },
+    "/users/{userId}/receivables/{receivableId}": {
+      "schema": {
+        "$ref": "#/entities/Receivable"
+      },
+      "description": "Subcolección privada de cuentas por cobrar ('Me deben') y gastos compartidos del usuario."
+    },
+    "/users/{userId}/autoRules/{ruleId}": {
+      "schema": {
+        "$ref": "#/entities/AutoCategorizationRule"
+      },
+      "description": "Subcolección privada de reglas automáticas de categorización por palabra clave."
+    },
+    "/users/{userId}/balanceUpdates/{updateId}": {
+      "schema": {
+        "$ref": "#/entities/BalanceUpdateLog"
+      },
+      "description": "Subcolección privada con el historial de actualizaciones de saldo (manuales y por captura)."
+    },
+    "/users/{userId}/receiptCaptures/{captureId}": {
+      "schema": {
+        "$ref": "#/entities/ReceiptCapture"
+      },
+      "description": "Subcolección privada de metadatos de capturas, recibos y fotos subidas por el usuario."
+    }
+  }
+}

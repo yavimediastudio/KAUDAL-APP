@@ -1,0 +1,338 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Fraunces", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-canvas: #FAF8F5;
+  --color-sidebar: #F3EFE8;
+  --color-surface: #FFFFFF;
+  --color-surface-subtle: #F7F4EE;
+  --color-hairline: #E5DFD5;
+  --color-ink: #1C1917;
+  --color-ink-muted: #6B645C;
+  --color-ink-subtle: #8C847A;
+  --color-forest: #1B4D3E;
+  --color-forest-hover: #143D31;
+  --color-income: #166534;
+  --color-expense: #B91C1C;
+}
+
+:root {
+  --caudal-accent: #1B4D3E;
+  --caudal-accent-hover: #143D31;
+  --caudal-accent-tint: rgba(27, 77, 62, 0.1);
+  --caudal-accent-border: rgba(27, 77, 62, 0.32);
+  --caudal-accent-glow: rgba(27, 77, 62, 0.045);
+}
+
+html[data-accent="slate"] {
+  --caudal-accent: #2C4C63;
+  --caudal-accent-hover: #203A4D;
+  --caudal-accent-tint: rgba(44, 76, 99, 0.11);
+  --caudal-accent-border: rgba(44, 76, 99, 0.34);
+  --caudal-accent-glow: rgba(44, 76, 99, 0.05);
+}
+
+html[data-accent="terracotta"] {
+  --caudal-accent: #9A432D;
+  --caudal-accent-hover: #7E3522;
+  --caudal-accent-tint: rgba(154, 67, 45, 0.11);
+  --caudal-accent-border: rgba(154, 67, 45, 0.34);
+  --caudal-accent-glow: rgba(154, 67, 45, 0.05);
+}
+
+html[data-accent="indigo"] {
+  --caudal-accent: #354175;
+  --caudal-accent-hover: #27315B;
+  --caudal-accent-tint: rgba(53, 65, 117, 0.11);
+  --caudal-accent-border: rgba(53, 65, 117, 0.34);
+  --caudal-accent-glow: rgba(53, 65, 117, 0.05);
+}
+
+html[data-theme="dark"] {
+  --caudal-accent: #2E8B6B;
+  --caudal-accent-hover: #257357;
+  --caudal-accent-tint: rgba(46, 139, 107, 0.18);
+  --caudal-accent-border: rgba(52, 168, 127, 0.42);
+  --caudal-accent-glow: rgba(52, 168, 127, 0.09);
+}
+
+html[data-theme="dark"][data-accent="slate"] {
+  --caudal-accent: #4A85AC;
+  --caudal-accent-hover: #3C7093;
+  --caudal-accent-tint: rgba(74, 133, 172, 0.18);
+  --caudal-accent-border: rgba(91, 155, 194, 0.42);
+  --caudal-accent-glow: rgba(91, 155, 194, 0.09);
+}
+
+html[data-theme="dark"][data-accent="terracotta"] {
+  --caudal-accent: #C76146;
+  --caudal-accent-hover: #AD5037;
+  --caudal-accent-tint: rgba(199, 97, 70, 0.18);
+  --caudal-accent-border: rgba(223, 122, 94, 0.42);
+  --caudal-accent-glow: rgba(223, 122, 94, 0.09);
+}
+
+html[data-theme="dark"][data-accent="indigo"] {
+  --caudal-accent: #5C6FC7;
+  --caudal-accent-hover: #4A5CB0;
+  --caudal-accent-tint: rgba(92, 111, 199, 0.18);
+  --caudal-accent-border: rgba(122, 140, 224, 0.42);
+  --caudal-accent-glow: rgba(122, 140, 224, 0.09);
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+
+  body {
+    background-image: radial-gradient(
+      ellipse 80% 50% at 50% -10%,
+      var(--caudal-accent-glow),
+      transparent 70%
+    );
+  }
+
+  h1, h2, .font-editorial {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+
+  .num-tabular {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.surface-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E5DFD5;
+  box-shadow:
+    0 1px 2px rgba(28, 25, 23, 0.035),
+    0 10px 26px -14px rgba(28, 25, 23, 0.085);
+}
+
+.surface-card-interactive {
+  background-color: #FFFFFF;
+  border: 1px solid #E5DFD5;
+  box-shadow:
+    0 1px 2px rgba(28, 25, 23, 0.035),
+    0 10px 26px -14px rgba(28, 25, 23, 0.085);
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.surface-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: #D5CCBF;
+  box-shadow:
+    0 2px 6px rgba(28, 25, 23, 0.05),
+    0 16px 32px -14px rgba(28, 25, 23, 0.13);
+}
+
+/* ============================================================================
+   Accent Palette Overrides (propagates across all Caudal buttons & highlights)
+   ============================================================================ */
+html[data-accent]:not([data-accent="forest"]) .bg-\[\#1B4D3E\],
+html[data-theme="dark"] .bg-\[\#1B4D3E\] {
+  background-color: var(--caudal-accent);
+}
+
+html[data-accent]:not([data-accent="forest"]) .hover\:bg-\[\#143D31\]:hover,
+html[data-theme="dark"] .hover\:bg-\[\#143D31\]:hover {
+  background-color: var(--caudal-accent-hover);
+}
+
+html[data-accent]:not([data-accent="forest"]) .text-\[\#1B4D3E\],
+html[data-theme="dark"] .text-\[\#1B4D3E\] {
+  color: var(--caudal-accent);
+}
+
+html[data-theme="dark"] .text-\[\#1B4D3E\] {
+  color: color-mix(in srgb, var(--caudal-accent) 75%, #FFFFFF);
+}
+
+html[data-accent]:not([data-accent="forest"]) .border-\[\#1B4D3E\],
+html[data-theme="dark"] .border-\[\#1B4D3E\] {
+  border-color: var(--caudal-accent);
+}
+
+html[data-accent]:not([data-accent="forest"]) .border-\[\#1B4D3E\]\/30,
+html[data-accent]:not([data-accent="forest"]) .border-\[\#1B4D3E\]\/35,
+html[data-accent]:not([data-accent="forest"]) .border-\[\#1B4D3E\]\/40,
+html[data-theme="dark"] .border-\[\#1B4D3E\]\/30,
+html[data-theme="dark"] .border-\[\#1B4D3E\]\/35,
+html[data-theme="dark"] .border-\[\#1B4D3E\]\/40 {
+  border-color: var(--caudal-accent-border);
+}
+
+html[data-accent]:not([data-accent="forest"]) .bg-\[\#1B4D3E\]\/10,
+html[data-theme="dark"] .bg-\[\#1B4D3E\]\/10 {
+  background-color: var(--caudal-accent-tint);
+}
+
+html[data-accent]:not([data-accent="forest"]) .focus\:border-\[\#1B4D3E\]:focus,
+html[data-theme="dark"] .focus\:border-\[\#1B4D3E\]:focus {
+  border-color: var(--caudal-accent);
+}
+
+/* ============================================================================
+   Warm Graphite Dark Mode
+   ============================================================================ */
+html[data-theme="dark"] {
+  background-color: #131210;
+  color: #F4F0E8;
+}
+
+html[data-theme="dark"] .surface-card,
+html[data-theme="dark"] .surface-card-interactive {
+  background-color: #1F1D1A;
+  border-color: #2F2B26;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 10px 26px -14px rgba(0, 0, 0, 0.55);
+}
+
+html[data-theme="dark"] .surface-card-interactive:hover {
+  border-color: #403B34;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.45),
+    0 16px 32px -14px rgba(0, 0, 0, 0.65);
+}
+
+html[data-theme="dark"] .bg-\[\#FAF8F5\] {
+  background-color: #131210;
+}
+
+html[data-theme="dark"] .bg-\[\#FAF8F5\]\/95 {
+  background-color: rgba(19, 18, 16, 0.94);
+}
+
+html[data-theme="dark"] .bg-\[\#FAF8F5\]\/80,
+html[data-theme="dark"] .hover\:bg-\[\#FAF8F5\]:hover,
+html[data-theme="dark"] .hover\:bg-\[\#FAF8F5\]\/80:hover {
+  background-color: #26231F;
+}
+
+html[data-theme="dark"] .bg-\[\#F3EFE8\],
+html[data-theme="dark"] .bg-\[\#F7F4EE\] {
+  background-color: #1A1816;
+}
+
+html[data-theme="dark"] .hover\:bg-\[\#F3EFE8\]:hover,
+html[data-theme="dark"] .hover\:bg-\[\#F7F4EE\]:hover,
+html[data-theme="dark"] .hover\:bg-\[\#EAE4DA\]\/60:hover,
+html[data-theme="dark"] .hover\:bg-\[\#EAE4DA\]\/70:hover {
+  background-color: #292521;
+}
+
+html[data-theme="dark"] .bg-white,
+html[data-theme="dark"] .bg-white\/95,
+html[data-theme="dark"] .focus\:bg-white:focus {
+  background-color: #1F1D1A;
+}
+
+html[data-theme="dark"] .bg-\[\#EFECE6\],
+html[data-theme="dark"] .bg-\[\#F5F2EC\],
+html[data-theme="dark"] .bg-\[\#F0ECE4\] {
+  background-color: #2A2723;
+}
+
+html[data-theme="dark"] .border-\[\#E5DFD5\],
+html[data-theme="dark"] .border-\[\#E5DFD5\]\/80,
+html[data-theme="dark"] .border-\[\#F0ECE4\],
+html[data-theme="dark"] .border-\[\#EFEAE1\],
+html[data-theme="dark"] .border-\[\#D8D0C4\] {
+  border-color: #2F2B26;
+}
+
+html[data-theme="dark"] .divide-\[\#F0ECE4\] > :not(:last-child),
+html[data-theme="dark"] .divide-\[\#E5DFD5\] > :not(:last-child) {
+  border-color: #2A2723;
+}
+
+html[data-theme="dark"] .text-\[\#1C1917\],
+html[data-theme="dark"] .hover\:text-\[\#1C1917\]:hover {
+  color: #F4F0E8;
+}
+
+html[data-theme="dark"] .text-\[\#6B645C\] {
+  color: #ACA499;
+}
+
+html[data-theme="dark"] .text-\[\#8C847A\] {
+  color: #8E867B;
+}
+
+html[data-theme="dark"] .text-\[\#166534\] {
+  color: #4ADE80;
+}
+
+html[data-theme="dark"] .text-\[\#B91C1C\] {
+  color: #F87171;
+}
+
+html[data-theme="dark"] .text-\[\#4B5E6D\] {
+  color: #93B4CC;
+}
+
+html[data-theme="dark"] .text-\[\#8C5B1B\],
+html[data-theme="dark"] .text-\[\#A67432\] {
+  color: #E5B567;
+}
+
+html[data-theme="dark"] input,
+html[data-theme="dark"] select,
+html[data-theme="dark"] textarea {
+  color: #F4F0E8;
+}
+
+html[data-theme="dark"] option {
+  background-color: #1F1D1A;
+  color: #F4F0E8;
+}
+
+/* ============================================================================
+   Compact UI Density Mode
+   ============================================================================ */
+html[data-density="compact"] main {
+  padding-top: 1.25rem;
+  padding-bottom: 5.25rem;
+}
+
+html[data-density="compact"] .surface-card,
+html[data-density="compact"] .surface-card-interactive {
+  border-radius: 0.65rem;
+}
+
+html[data-density="compact"] table td,
+html[data-density="compact"] table th {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

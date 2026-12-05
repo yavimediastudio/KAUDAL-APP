@@ -1,0 +1,8 @@
+{
+  "name": "Caudal",
+  "description": "Aplicación de finanzas personales en pesos colombianos para registrar, organizar y analizar ingresos y gastos por categoría.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
